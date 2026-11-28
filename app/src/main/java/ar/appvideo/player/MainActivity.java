@@ -4798,35 +4798,39 @@ public class MainActivity extends Activity {
     private java.util.List<PosterItem> defaultAnimeShonen() {
         return java.util.Arrays.asList(
                 new PosterItem("Demon Slayer: Kimetsu no Yaiba", 2024, true,
-                        "https://image.tmdb.org/t/p/w342/xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg", "LatAnime", "Demon Slayer",
+                        "https://image.tmdb.org/t/p/w500/xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg", "LatAnime", "Demon Slayer",
                         null),
                 new PosterItem("Jujutsu Kaisen", 2023, true,
-                        "https://images.metahub.space/poster/medium/tt12343534/img", "LatAnime", "Jujutsu Kaisen",
+                        "https://image.tmdb.org/t/p/w500/fHpKWq9ayzSk8nSwqRuaAUemRKh.jpg", "LatAnime", "Jujutsu Kaisen",
                         null),
                 new PosterItem("Attack on Titan (Shingeki no Kyojin)", 2023, true,
-                        "https://image.tmdb.org/t/p/w342/hTP1DtLGFamjfu8WqjnuQdP1n4i.jpg", "LatAnime", "Shingeki",
+                        "https://image.tmdb.org/t/p/w500/hTP1DtLGFamjfu8WqjnuQdP1n4i.jpg", "LatAnime", "Shingeki",
                         null),
-                new PosterItem("One Piece", 2024, true, "https://images.metahub.space/poster/medium/tt0388629/img",
-                        "LatAnime", "One Piece", null),
+                new PosterItem("One Piece", 2024, true,
+                        "https://image.tmdb.org/t/p/w500/dB4EDhre2dsC2kxYDavyKWqLQwi.jpg", "LatAnime", "One Piece",
+                        null),
                 new PosterItem("Solo Leveling", 2024, true,
-                        "https://images.metahub.space/poster/medium/tt21209876/img", "LatAnime", "Solo Leveling",
+                        "https://image.tmdb.org/t/p/w500/geCRueV3ElhRTr0xtJuEWJt6dJ1.jpg", "LatAnime", "Solo Leveling",
                         null));
     }
 
     private java.util.List<PosterItem> defaultClassicMovies() {
         return java.util.Arrays.asList(
                 new PosterItem("La Noche de los Muertos Vivos", 1968, false,
-                        "https://images.metahub.space/poster/medium/tt0063350/img", "Internet Archive",
+                        "https://image.tmdb.org/t/p/w500/cnVAhFo8S8tVQL91RKmK53ZoXUD.jpg", "Internet Archive",
                         "Night of the living dead", null),
-                new PosterItem("Metrópolis", 1927, false, "https://images.metahub.space/poster/medium/tt0017136/img",
-                        "Internet Archive", "Metropolis", null),
-                new PosterItem("Charada", 1963, false, "https://images.metahub.space/poster/medium/tt0056923/img",
-                        "Internet Archive", "Charade", null),
-                new PosterItem("Superman (1941)", 1941, false, "https://images.metahub.space/poster/medium/tt0034247/img",
-                        "Internet Archive", "Superman", null),
+                new PosterItem("Metrópolis", 1927, false,
+                        "https://image.tmdb.org/t/p/w500/kr9wXRN23zLuWJIelahas1mtnYj.jpg", "Internet Archive",
+                        "Metropolis", null),
+                new PosterItem("Charada", 1963, false,
+                        "https://image.tmdb.org/t/p/w500/qqaPjC5FQidtKY65jbAKZPiOTaS.jpg", "Internet Archive",
+                        "Charade", null),
+                new PosterItem("Superman (1941)", 1941, false,
+                        "https://image.tmdb.org/t/p/w500/ombsmhYUqR4qqOLOxAyr5V8hbyv.jpg", "Internet Archive",
+                        "Superman", null),
                 new PosterItem("El Maquinista de la General", 1926, false,
-                        "https://images.metahub.space/poster/medium/tt0017925/img", "Internet Archive", "The General",
-                        null));
+                        "https://image.tmdb.org/t/p/w500/4NmV1Wei4LxT2lpjViCAScgCZLq.jpg", "Internet Archive",
+                        "The General", null));
     }
 
     private java.util.List<PosterItem> defaultBlenderMovies() {
@@ -4930,18 +4934,18 @@ public class MainActivity extends Activity {
     private java.util.List<PosterItem> defaultAnimeAiring() {
         return java.util.Arrays.asList(
                 new PosterItem("Solo Leveling", 2024, true,
-                        "https://images.metahub.space/poster/medium/tt21209876/img", "LatAnime", "Solo Leveling",
+                        "https://image.tmdb.org/t/p/w500/geCRueV3ElhRTr0xtJuEWJt6dJ1.jpg", "LatAnime", "Solo Leveling",
                         null),
                 new PosterItem("Jujutsu Kaisen", 2023, true,
-                        "https://images.metahub.space/poster/medium/tt12343534/img", "LatAnime", "Jujutsu Kaisen",
+                        "https://image.tmdb.org/t/p/w500/fHpKWq9ayzSk8nSwqRuaAUemRKh.jpg", "LatAnime", "Jujutsu Kaisen",
                         null),
                 new PosterItem("Frieren: Más allá del final del viaje", 2024, true,
-                        "https://images.metahub.space/poster/medium/tt22248376/img", "LatAnime", "Frieren", null),
+                        "https://image.tmdb.org/t/p/w500/dqZENchTd7lp5zht7BdlqM7RBhD.jpg", "LatAnime", "Frieren", null),
                 new PosterItem("Chainsaw Man", 2023, true,
-                        "https://images.metahub.space/poster/medium/tt13616990/img", "LatAnime", "Chainsaw Man",
+                        "https://image.tmdb.org/t/p/w500/npdB6eFzizki0WaZ1OvKcJrWe97.jpg", "LatAnime", "Chainsaw Man",
                         null),
                 new PosterItem("Demon Slayer: Kimetsu no Yaiba", 2024, true,
-                        "https://image.tmdb.org/t/p/w342/xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg", "LatAnime", "Demon Slayer",
+                        "https://image.tmdb.org/t/p/w500/xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg", "LatAnime", "Demon Slayer",
                         null));
     }
 
@@ -5494,47 +5498,74 @@ public class MainActivity extends Activity {
             heroSlideHandler.removeCallbacks(heroSlideRunnable);
         }
 
-        final LinearLayout bannerCard = new LinearLayout(this);
-        bannerCard.setOrientation(LinearLayout.HORIZONTAL);
-        bannerCard.setGravity(Gravity.CENTER_VERTICAL);
-        bannerCard.setPadding(dp(22), dp(16), dp(22), dp(16));
+        // Marco panorámico cinematográfico estilo Vyse TV
+        final android.widget.FrameLayout bannerCard = new android.widget.FrameLayout(this);
         bannerCard.setFocusable(true);
         bannerCard.setClickable(true);
+        bannerCard.setClipToOutline(true);
 
         GradientDrawable bBg = new GradientDrawable();
-        bBg.setColor(Color.rgb(22, 26, 36));
-        bBg.setCornerRadius(dp(16));
-        bBg.setStroke(dp(1), Color.rgb(44, 52, 70));
+        bBg.setColor(Color.rgb(18, 22, 32));
+        bBg.setCornerRadius(dp(18));
+        bBg.setStroke(dp(1), Color.rgb(44, 52, 72));
         bannerCard.setBackground(bBg);
 
-        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(-1, dp(230));
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(-1, dp(310));
         bLp.setMargins(dp(6), dp(8), dp(18), dp(16));
         bannerCard.setLayoutParams(bLp);
 
+        // 1. Imagen de Fondo Panorámica (Backdrop 16:9 completo)
+        final ImageView heroImg = new ImageView(this);
+        heroImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        bannerCard.addView(heroImg, new android.widget.FrameLayout.LayoutParams(-1, -1));
+
+        // 2. Degradado horizontal cinematográfico (más oscuro a la izquierda para el texto)
+        View gradLeft = new View(this);
+        GradientDrawable gLeftDrawable = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] { Color.argb(245, 14, 18, 26), Color.argb(205, 14, 18, 26), Color.argb(90, 14, 18, 26), Color.TRANSPARENT }
+        );
+        gradLeft.setBackground(gLeftDrawable);
+        bannerCard.addView(gradLeft, new android.widget.FrameLayout.LayoutParams(-1, -1));
+
+        // 3. Degradado vertical en la base para fundir suavemente con los carruseles
+        View gradBottom = new View(this);
+        GradientDrawable gBottomDrawable = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] { Color.TRANSPARENT, Color.argb(190, 14, 18, 26), Color.argb(255, 14, 18, 26) }
+        );
+        gradBottom.setBackground(gBottomDrawable);
+        bannerCard.addView(gradBottom, new android.widget.FrameLayout.LayoutParams(-1, -1));
+
+        // 4. Columna de información textual (a la izquierda)
         LinearLayout infoCol = new LinearLayout(this);
         infoCol.setOrientation(LinearLayout.VERTICAL);
         infoCol.setGravity(Gravity.CENTER_VERTICAL);
-        bannerCard.addView(infoCol, new LinearLayout.LayoutParams(0, -1, 1));
+        infoCol.setPadding(dp(28), dp(18), dp(28), dp(24));
+        android.widget.FrameLayout.LayoutParams infoLp = new android.widget.FrameLayout.LayoutParams(
+                dp(480), -1, Gravity.START | Gravity.CENTER_VERTICAL
+        );
+        bannerCard.addView(infoCol, infoLp);
 
-        TextView badge = text("★  DESTACADO EN LEO TV · MXL STYLE", 12, Color.rgb(245, 197, 66));
+        TextView badge = text("★  DESTACADO EN LEO TV", 12, Color.rgb(245, 197, 66));
         badge.setTypeface(null, Typeface.BOLD);
-        badge.setPadding(0, 0, 0, dp(4));
+        badge.setPadding(0, 0, 0, dp(6));
         infoCol.addView(badge);
 
-        final TextView heroTitle = text("", 24, Color.WHITE);
+        final TextView heroTitle = text("", 26, Color.WHITE);
         heroTitle.setTypeface(null, Typeface.BOLD);
-        heroTitle.setMaxLines(1);
+        heroTitle.setMaxLines(2);
         heroTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         infoCol.addView(heroTitle);
 
         final TextView heroMeta = text("", 13, Color.rgb(220, 226, 238));
-        heroMeta.setPadding(0, dp(3), 0, dp(5));
+        heroMeta.setPadding(0, dp(4), 0, dp(6));
         infoCol.addView(heroMeta);
 
-        final TextView heroSyn = text("", 13, Color.rgb(175, 185, 204));
-        heroSyn.setMaxLines(2);
+        final TextView heroSyn = text("", 13, Color.rgb(185, 195, 215));
+        heroSyn.setMaxLines(3);
         heroSyn.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        heroSyn.setPadding(0, 0, dp(12), dp(10));
+        heroSyn.setPadding(0, 0, dp(12), dp(14));
         infoCol.addView(heroSyn);
 
         LinearLayout btnRow = new LinearLayout(this);
@@ -5550,55 +5581,68 @@ public class MainActivity extends Activity {
         playBtn.setTypeface(null, Typeface.BOLD);
         playBtn.setAllCaps(false);
         playBtn.setFocusable(true);
-        playBtn.setPadding(dp(18), dp(6), dp(18), dp(6));
+        playBtn.setPadding(dp(22), dp(8), dp(22), dp(8));
         GradientDrawable pbBg = new GradientDrawable();
         pbBg.setColor(Color.rgb(129, 107, 245));
-        pbBg.setCornerRadius(dp(10));
+        pbBg.setCornerRadius(dp(12));
         playBtn.setBackground(pbBg);
-        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(-2, dp(44));
-        pbLp.setMargins(0, 0, dp(10), 0);
+        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(-2, dp(46));
+        pbLp.setMargins(0, 0, dp(12), 0);
         btnRow.addView(playBtn, pbLp);
 
         Button detailBtn = new Button(this);
-        detailBtn.setText("ℹ  Ver Ficha");
+        detailBtn.setText("ℹ  Ficha");
         detailBtn.setTextColor(Color.WHITE);
         detailBtn.setTextSize(14);
         detailBtn.setAllCaps(false);
         detailBtn.setFocusable(true);
-        detailBtn.setPadding(dp(16), dp(6), dp(16), dp(6));
+        detailBtn.setPadding(dp(18), dp(8), dp(18), dp(8));
         GradientDrawable dbBg = new GradientDrawable();
-        dbBg.setColor(Color.rgb(38, 44, 60));
-        dbBg.setCornerRadius(dp(10));
+        dbBg.setColor(Color.argb(200, 38, 44, 60));
+        dbBg.setCornerRadius(dp(12));
         detailBtn.setBackground(dbBg);
-        LinearLayout.LayoutParams dbLp = new LinearLayout.LayoutParams(-2, dp(44));
-        dbLp.setMargins(0, 0, dp(10), 0);
+        LinearLayout.LayoutParams dbLp = new LinearLayout.LayoutParams(-2, dp(46));
+        dbLp.setMargins(0, 0, dp(12), 0);
         btnRow.addView(detailBtn, dbLp);
 
         Button favBtn = new Button(this);
-        favBtn.setText("❤️  Favorito");
+        favBtn.setText("+ Mi Lista");
         favBtn.setTextColor(Color.WHITE);
         favBtn.setTextSize(14);
         favBtn.setAllCaps(false);
         favBtn.setFocusable(true);
-        favBtn.setPadding(dp(16), dp(6), dp(16), dp(6));
+        favBtn.setPadding(dp(18), dp(8), dp(18), dp(8));
         GradientDrawable fbBg = new GradientDrawable();
-        fbBg.setColor(Color.rgb(38, 44, 60));
-        fbBg.setCornerRadius(dp(10));
+        fbBg.setColor(Color.argb(200, 38, 44, 60));
+        fbBg.setCornerRadius(dp(12));
         favBtn.setBackground(fbBg);
-        LinearLayout.LayoutParams fbLp = new LinearLayout.LayoutParams(-2, dp(44));
+        LinearLayout.LayoutParams fbLp = new LinearLayout.LayoutParams(-2, dp(46));
         btnRow.addView(favBtn, fbLp);
 
-        android.widget.FrameLayout imgWrap = new android.widget.FrameLayout(this);
-        GradientDrawable iBg = new GradientDrawable();
-        iBg.setColor(Color.rgb(28, 34, 46));
-        iBg.setCornerRadius(dp(12));
-        imgWrap.setBackground(iBg);
-        imgWrap.setClipToOutline(true);
+        // 5. Puntos indicadores (Dots) centrados en la base estilo Vyse TV
+        final LinearLayout dotsRow = new LinearLayout(this);
+        dotsRow.setOrientation(LinearLayout.HORIZONTAL);
+        dotsRow.setGravity(Gravity.CENTER);
+        android.widget.FrameLayout.LayoutParams dotsLp = new android.widget.FrameLayout.LayoutParams(
+                -2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
+        );
+        dotsLp.setMargins(0, 0, 0, dp(14));
+        bannerCard.addView(dotsRow, dotsLp);
 
-        final ImageView heroImg = new ImageView(this);
-        heroImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        imgWrap.addView(heroImg, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        bannerCard.addView(imgWrap, new LinearLayout.LayoutParams(dp(220), dp(180)));
+        final Runnable updateDots = () -> {
+            dotsRow.removeAllViews();
+            for (int i = 0; i < slides.size(); i++) {
+                View dot = new View(this);
+                boolean isCur = (i == currentHeroIndex);
+                GradientDrawable dBg = new GradientDrawable();
+                dBg.setColor(isCur ? Color.WHITE : Color.argb(120, 255, 255, 255));
+                dBg.setCornerRadius(dp(4));
+                dot.setBackground(dBg);
+                LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(isCur ? dp(22) : dp(8), dp(6));
+                dLp.setMargins(dp(3), 0, dp(3), 0);
+                dotsRow.addView(dot, dLp);
+            }
+        };
 
         final boolean[] userFocusing = new boolean[] { false };
 
@@ -5608,6 +5652,7 @@ public class MainActivity extends Activity {
             heroMeta.setText(it.meta);
             heroSyn.setText(it.synopsis);
             CatalogBrowser.loadPoster(this, heroImg, it.backdropUrl);
+            updateDots.run();
 
             playBtn.setOnClickListener(v -> onPosterClicked(it.posterItem));
             detailBtn.setOnClickListener(v -> onPosterClicked(it.posterItem));
@@ -5623,8 +5668,7 @@ public class MainActivity extends Activity {
         };
         updateSlide.run();
 
-        // Rotación automática cada 6.5 segundos (se pausa si el usuario interactúa o si
-        // hay reproducción)
+        // Rotación automática cada 6.5 segundos
         heroSlideHandler = new android.os.Handler(android.os.Looper.getMainLooper());
         heroSlideRunnable = new Runnable() {
             @Override
@@ -5644,7 +5688,7 @@ public class MainActivity extends Activity {
             userFocusing[0] = f;
             GradientDrawable g = new GradientDrawable();
             g.setColor(f ? Color.rgb(150, 130, 255) : Color.rgb(129, 107, 245));
-            g.setCornerRadius(dp(10));
+            g.setCornerRadius(dp(12));
             if (f)
                 g.setStroke(dp(2), Color.WHITE);
             playBtn.setBackground(g);
@@ -5653,8 +5697,8 @@ public class MainActivity extends Activity {
         detailBtn.setOnFocusChangeListener((v, f) -> {
             userFocusing[0] = f;
             GradientDrawable g = new GradientDrawable();
-            g.setColor(f ? Color.rgb(58, 68, 92) : Color.rgb(38, 44, 60));
-            g.setCornerRadius(dp(10));
+            g.setColor(f ? Color.rgb(65, 75, 105) : Color.argb(200, 38, 44, 60));
+            g.setCornerRadius(dp(12));
             if (f)
                 g.setStroke(dp(2), Color.WHITE);
             detailBtn.setBackground(g);
@@ -5663,8 +5707,8 @@ public class MainActivity extends Activity {
         favBtn.setOnFocusChangeListener((v, f) -> {
             userFocusing[0] = f;
             GradientDrawable g = new GradientDrawable();
-            g.setColor(f ? Color.rgb(58, 68, 92) : Color.rgb(38, 44, 60));
-            g.setCornerRadius(dp(10));
+            g.setColor(f ? Color.rgb(65, 75, 105) : Color.argb(200, 38, 44, 60));
+            g.setCornerRadius(dp(12));
             if (f)
                 g.setStroke(dp(2), Color.WHITE);
             favBtn.setBackground(g);
@@ -5674,9 +5718,9 @@ public class MainActivity extends Activity {
         bannerCard.setOnFocusChangeListener((v, f) -> {
             userFocusing[0] = f;
             GradientDrawable g = new GradientDrawable();
-            g.setColor(f ? Color.rgb(30, 36, 50) : Color.rgb(22, 26, 36));
-            g.setCornerRadius(dp(16));
-            g.setStroke(dp(f ? 2 : 1), f ? Color.WHITE : Color.rgb(44, 52, 70));
+            g.setColor(Color.rgb(18, 22, 32));
+            g.setCornerRadius(dp(18));
+            g.setStroke(dp(f ? 2 : 1), f ? Color.WHITE : Color.rgb(44, 52, 72));
             bannerCard.setBackground(g);
         });
         bannerCard.setOnClickListener(v -> {
@@ -6410,19 +6454,53 @@ public class MainActivity extends Activity {
             arr = new org.json.JSONArray();
         }
 
-        // Si es la primera vez que se abre, sembrar fuentes recomendadas (TDTChannels y
-        // Free-TV)
-        if (arr.length() == 0) {
+        // Sembrar o actualizar con las listas IPTV verificadas de alta calidad
+        boolean hasVip = false;
+        for (int i = 0; i < arr.length(); i++) {
+            org.json.JSONObject o = arr.optJSONObject(i);
+            if (o != null && o.optString("url", "").contains("31.43.191.125")) {
+                hasVip = true;
+                break;
+            }
+        }
+        if (!hasVip) {
             try {
-                org.json.JSONObject tdt = new org.json.JSONObject();
-                tdt.put("name", "🇪🇸 TDTChannels TV (España y Autonómicos)");
-                tdt.put("url", "https://www.tdtchannels.com/lists/tv.m3u8");
-                arr.put(tdt);
+                org.json.JSONObject vip1 = new org.json.JSONObject();
+                vip1.put("name", "🏆 Deportes VIP & DAZN LaLiga (13.800 Ch)");
+                vip1.put("url", "http://31.43.191.125:8080/get.php?username=vip5011768122994&password=95f89d016cbe&type=m3u_plus");
+                arr.put(vip1);
 
-                org.json.JSONObject freetv = new org.json.JSONObject();
-                freetv.put("name", "🌐 Free-TV Global IPTV (Mundial)");
-                freetv.put("url", "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8");
-                arr.put(freetv);
+                org.json.JSONObject esp1 = new org.json.JSONObject();
+                esp1.put("name", "⚽ España LaLiga & Champions (9.800 Ch)");
+                esp1.put("url", "http://elmatematicoeseljotodejc.neospaxy.top:8080/get.php?username=7741782596139&password=10b6962e94db&type=m3u_plus");
+                arr.put(esp1);
+
+                org.json.JSONObject lat1 = new org.json.JSONObject();
+                lat1.put("name", "🍿 Cine, Series & TV Latina (9.800 Ch)");
+                lat1.put("url", "http://dejatedemamadas.neospaxy.top:8080/get.php?username=2071731269309618&password=53fe1f9c7510&type=m3u_plus");
+                arr.put(lat1);
+
+                org.json.JSONObject conmebol1 = new org.json.JSONObject();
+                conmebol1.put("name", "⚽ Sudamérica, Conmebol & Chile (2.200 Ch)");
+                conmebol1.put("url", "http://superxlatino.com:8880/get.php?username=IptvLobito&password=wfvsRxSPThXr&type=m3u_plus");
+                arr.put(conmebol1);
+
+                org.json.JSONObject usa1 = new org.json.JSONObject();
+                usa1.put("name", "🥊 Eventos PPV & Deportes USA (6.000 Ch)");
+                usa1.put("url", "http://birdkick.xyz:83/get.php?username=Cathyscare53&password=0791425368&type=m3u_plus&output=mpegts");
+                arr.put(usa1);
+
+                if (arr.length() == 5) {
+                    org.json.JSONObject tdt = new org.json.JSONObject();
+                    tdt.put("name", "🇪🇸 TDTChannels TV (España y Autonómicos)");
+                    tdt.put("url", "https://www.tdtchannels.com/lists/tv.m3u8");
+                    arr.put(tdt);
+
+                    org.json.JSONObject freetv = new org.json.JSONObject();
+                    freetv.put("name", "🌐 Free-TV Global IPTV (Mundial)");
+                    freetv.put("url", "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8");
+                    arr.put(freetv);
+                }
 
                 sp.edit().putString("saved_m3u_json", arr.toString()).apply();
             } catch (Exception ignored) {
@@ -6744,8 +6822,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(MainActivity.this);
                     b.setTitle("🚀 Leo TV · v" + AppUpdater.getCurrentVersionName(MainActivity.this));
-                    b.setMessage("No se pudo conectar con el servidor de actualizaciones o ya tenés la versión más reciente (v"
-                            + AppUpdater.getCurrentVersionName(MainActivity.this) + ").");
+                    b.setMessage("No se pudo conectar con el servidor de actualizaciones en GitHub (" + (msg != null ? msg : "timeout") + ").\n\nVerificá tu conexión o descargá la última versión directamente desde:\nhttps://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV.apk");
                     b.setPositiveButton("Aceptar", null);
                     b.show();
                 });

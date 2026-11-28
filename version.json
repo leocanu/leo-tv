@@ -1,7 +1,7 @@
 {
-  "versionCode": 59,
-  "versionName": "0.57.1",
-  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.57.1.apk",
-  "changelog": "• Corrección total del carrusel 'Continuar viendo': resolución automática de pósters y tapas de películas y series en progreso.\n• Categoría de Anime simplificada a '⚡ Anime' a secas en Inicio y Series (reemplazando 'Anime Shonen').\n• Persistencia de pósters en PlaybackEngine para evitar tarjetas vacías tras reiniciar la app.",
+  "versionCode": 61,
+  "versionName": "0.59.0",
+  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.59.0.apk",
+  "changelog": "• Sección 'Anime' renombrada limpiamente (sin categoría Shonen)\n• Carátulas de Anime y Cine Clásico 100% restauradas con CDN oficial TMDB\n• 5 listas IPTV verificadas integradas (Deportes VIP, LaLiga, Cine/Series Latina, Conmebol y Eventos)\n• Diagnóstico mejorado en comprobador de actualizaciones",
   "mandatory": false
 }

@@ -496,7 +496,7 @@ public final class ZappCatalogEngine {
                     list.addAll(searchTvMazeShows(aShow));
                 }
                 if (!list.isEmpty()) {
-                    synchronized (out) { out.byProvider.put("Anime Popular y Shonen", list); }
+                    synchronized (out) { out.byProvider.put("Anime Popular", list); }
                 }
             }));
         }
