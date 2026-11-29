@@ -1,7 +1,7 @@
 {
-  "versionCode": 61,
-  "versionName": "0.59.0",
-  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.59.0.apk",
-  "changelog": "• Sección 'Anime' renombrada limpiamente (sin categoría Shonen)\n• Carátulas de Anime y Cine Clásico 100% restauradas con CDN oficial TMDB\n• 5 listas IPTV verificadas integradas (Deportes VIP, LaLiga, Cine/Series Latina, Conmebol y Eventos)\n• Diagnóstico mejorado en comprobador de actualizaciones",
+  "versionCode": 62,
+  "versionName": "0.60.0",
+  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.60.0.apk",
+  "changelog": "• Cache de carátulas en disco de 2 niveles y 12 hilos concurrentes (carga instantánea en TV real)\n• Año de estreno junto a la calificación en todas las tarjetas y detalles\n• Corrección de encuadre en banners Destacados (sin cortes de cabeza)\n• TV en Vivo: Zapping directo con Flecha Arriba/Abajo del control, banner OSD y acceso a pantalla completa sin errores\n• Preservación de posición y categoría al salir de sinopsis o pantalla completa\n• Catálogo de Conciertos restaurado con recitales completos verificados\n• Series Turcas: Eliminación de falsos positivos y paginación ilimitada TMDB\n• Descargador: Soporte para 'El cuento de la criada' (The Handmaid's Tale) y redirecciones HLS\n• Nueva función 'Categoría incorrecta' para reportar contenidos desubicados",
   "mandatory": false
 }

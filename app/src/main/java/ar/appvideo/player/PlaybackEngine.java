@@ -171,6 +171,31 @@ public final class PlaybackEngine {
         return 0;
     }
 
+    /** Obtiene el objeto de progreso completo para un contenido o capítulo */
+    public static PlaybackProgress getProgress(Context ctx, String id) {
+        if (ctx == null || id == null || id.trim().isEmpty()) return null;
+        SharedPreferences sp = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        try {
+            JSONArray arr = new JSONArray(sp.getString(KEY_ITEMS, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o != null && id.equals(o.optString("id"))) {
+                    return new PlaybackProgress(
+                            o.optString("id"),
+                            o.optString("title"),
+                            o.optString("poster"),
+                            o.optLong("positionMs", 0),
+                            o.optLong("durationMs", 0),
+                            o.optString("provider", ""),
+                            o.optString("kind", "movie"),
+                            o.optLong("updatedAt", 0)
+                    );
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
     /** Remueve un elemento del historial de continuar viendo */
     public static void removeProgress(Context ctx, String id) {
         if (ctx == null || id == null) return;

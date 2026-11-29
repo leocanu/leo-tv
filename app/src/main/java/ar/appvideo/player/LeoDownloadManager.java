@@ -19,7 +19,8 @@ import java.util.Map;
 
 public final class LeoDownloadManager {
 
-    private LeoDownloadManager() {}
+    private LeoDownloadManager() {
+    }
 
     public static String sanitizeFilename(String title) {
         if (title == null || title.trim().isEmpty()) {
@@ -28,15 +29,16 @@ public final class LeoDownloadManager {
         String clean = title.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
         clean = clean.replaceAll("\\s+", " ");
         if (!clean.toLowerCase(Locale.ROOT).endsWith(".mp4") &&
-            !clean.toLowerCase(Locale.ROOT).endsWith(".mkv") &&
-            !clean.toLowerCase(Locale.ROOT).endsWith(".ts")) {
+                !clean.toLowerCase(Locale.ROOT).endsWith(".mkv") &&
+                !clean.toLowerCase(Locale.ROOT).endsWith(".ts")) {
             clean = clean + ".mp4";
         }
         return clean;
     }
 
     public static OutputStream openDownloadOutputStream(Context context, String fileName) throws Exception {
-        // 1. En Android 10+ (API 29+), usar MediaStore para guardar en Downloads sin requerir permisos especiales
+        // 1. En Android 10+ (API 29+), usar MediaStore para guardar en Downloads sin
+        // requerir permisos especiales
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
                 android.content.ContentValues values = new android.content.ContentValues();
@@ -49,14 +51,16 @@ public final class LeoDownloadManager {
                         android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
                 if (uri != null) {
                     OutputStream os = context.getContentResolver().openOutputStream(uri);
-                    if (os != null) return os;
+                    if (os != null)
+                        return os;
                 }
             } catch (Exception ex) {
                 android.util.Log.w("LeoDownload", "MediaStore insert failed, falling back to file IO", ex);
             }
         }
 
-        // 2. Intentar carpeta pública de descargas (para Android 9 o anteriores o con legacy storage)
+        // 2. Intentar carpeta pública de descargas (para Android 9 o anteriores o con
+        // legacy storage)
         try {
             File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
             if (!downloadsDir.exists()) {
@@ -68,7 +72,8 @@ public final class LeoDownloadManager {
             android.util.Log.w("LeoDownload", "Public downloads folder failed (EPERM), using app external dir", ex);
         }
 
-        // 3. Fallback garantizado sin restricciones de Scoped Storage: getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+        // 3. Fallback garantizado sin restricciones de Scoped Storage:
+        // getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
         File appDownloads = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
         if (appDownloads == null) {
             appDownloads = context.getExternalFilesDir(null);
@@ -84,17 +89,18 @@ public final class LeoDownloadManager {
     }
 
     public static void checkPermissions(Activity activity) {
-        if (activity == null) return;
+        if (activity == null)
+            return;
         if (Build.VERSION.SDK_INT >= 33) {
-            if (activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                activity.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 101);
+            if (activity.checkSelfPermission(
+                    android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                activity.requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 101);
             }
         }
         if (Build.VERSION.SDK_INT <= 29) {
-            if (activity.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                activity.requestPermissions(new String[]{
+            if (activity.checkSelfPermission(
+                    android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                activity.requestPermissions(new String[] {
                         android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
                         android.Manifest.permission.READ_EXTERNAL_STORAGE
                 }, 102);
@@ -122,7 +128,8 @@ public final class LeoDownloadManager {
         try {
             DownloadManager dm = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
             if (dm == null) {
-                Toast.makeText(activity, "No se pudo acceder al administrador de descargas del sistema", Toast.LENGTH_SHORT).show();
+                Toast.makeText(activity, "No se pudo acceder al administrador de descargas del sistema",
+                        Toast.LENGTH_SHORT).show();
                 return;
             }
 
@@ -141,14 +148,16 @@ public final class LeoDownloadManager {
                     if (h.getKey() != null && h.getValue() != null) {
                         try {
                             request.addRequestHeader(h.getKey(), h.getValue());
-                        } catch (Exception ignored) {}
+                        } catch (Exception ignored) {
+                        }
                     }
                 }
             }
 
             dm.enqueue(request);
 
-            Toast.makeText(activity, "⬇ Descarga iniciada: " + title + "\nGuardando en carpeta Descargas (Downloads).", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, "⬇ Descarga iniciada: " + title + "\nGuardando en carpeta Descargas (Downloads).",
+                    Toast.LENGTH_LONG).show();
 
         } catch (Exception e) {
             android.util.Log.e("LeoDownload", "Error en DownloadManager, usando descarga en segundo plano", e);
@@ -156,67 +165,147 @@ public final class LeoDownloadManager {
         }
     }
 
-    private static void downloadHlsOrDirect(Activity activity, String title, String fileName, String videoUrl, Map<String, String> headers) {
-        Toast.makeText(activity, "⬇ Iniciando descarga de stream: " + title + "\nGuardando en la carpeta Descargas...", Toast.LENGTH_LONG).show();
+    private static void downloadHlsOrDirect(Activity activity, String title, String fileName, String videoUrl,
+            Map<String, String> headers) {
+        Toast.makeText(activity, "⬇ Iniciando descarga de stream: " + title + "\nGuardando en la carpeta Descargas...",
+                Toast.LENGTH_LONG).show();
 
         new Thread(() -> {
             try {
-                URL url = new URL(videoUrl);
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestProperty("User-Agent", headers != null && headers.containsKey("User-Agent") ? headers.get("User-Agent") : HttpSupport.USER_AGENT);
-                if (headers != null && headers.containsKey("Referer")) {
-                    conn.setRequestProperty("Referer", headers.get("Referer"));
-                }
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(20000);
-
-                int code = conn.getResponseCode();
-                if (code >= 200 && code < 300) {
-                    java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(conn.getInputStream()));
-                    String line;
-                    java.util.List<String> segmentUrls = new java.util.ArrayList<>();
-                    String baseUrl = videoUrl.substring(0, videoUrl.lastIndexOf('/') + 1);
-
-                    while ((line = reader.readLine()) != null) {
-                        line = line.trim();
-                        if (!line.isEmpty() && !line.startsWith("#")) {
-                            String segUrl = line.startsWith("http") ? line : baseUrl + line;
-                            segmentUrls.add(segUrl);
+                String currentUrl = videoUrl;
+                HttpURLConnection conn = null;
+                int redirects = 0;
+                while (redirects < 5) {
+                    conn = (HttpURLConnection) new URL(currentUrl).openConnection();
+                    conn.setRequestProperty("User-Agent",
+                            headers != null && headers.containsKey("User-Agent") ? headers.get("User-Agent")
+                                    : HttpSupport.USER_AGENT);
+                    if (headers != null && headers.containsKey("Referer")) {
+                        conn.setRequestProperty("Referer", headers.get("Referer"));
+                    }
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(20000);
+                    conn.setInstanceFollowRedirects(true);
+                    int code = conn.getResponseCode();
+                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                        String loc = conn.getHeaderField("Location");
+                        if (loc != null && !loc.isEmpty()) {
+                            if (!loc.startsWith("http")) {
+                                loc = new URL(new URL(currentUrl), loc).toString();
+                            }
+                            currentUrl = loc;
+                            conn.disconnect();
+                            redirects++;
+                            continue;
                         }
                     }
-                    reader.close();
+                    break;
+                }
 
-                    if (!segmentUrls.isEmpty()) {
-                        OutputStream fos = openDownloadOutputStream(activity, fileName);
-                        byte[] buf = new byte[8192];
-                        for (String seg : segmentUrls) {
-                            try {
-                                URL sUrl = new URL(seg);
-                                HttpURLConnection sConn = (HttpURLConnection) sUrl.openConnection();
-                                sConn.setRequestProperty("User-Agent", headers != null && headers.containsKey("User-Agent") ? headers.get("User-Agent") : HttpSupport.USER_AGENT);
+                if (conn == null || conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
+                    downloadBackgroundDirect(activity, title, fileName, videoUrl, headers);
+                    return;
+                }
+
+                java.io.BufferedReader reader = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(conn.getInputStream()));
+                String line;
+                java.util.List<String> segmentUrls = new java.util.ArrayList<>();
+                String baseUrl = currentUrl.substring(0, currentUrl.lastIndexOf('/') + 1);
+                String subPlaylistUrl = null;
+
+                while ((line = reader.readLine()) != null) {
+                    line = line.trim();
+                    if (!line.isEmpty() && !line.startsWith("#")) {
+                        String targetUrl = line.startsWith("http") ? line : baseUrl + line;
+                        if (targetUrl.contains(".m3u8")) {
+                            subPlaylistUrl = targetUrl;
+                        } else {
+                            segmentUrls.add(targetUrl);
+                        }
+                    }
+                }
+                reader.close();
+
+                // Si era una lista maestra (Master Playlist con sub-playlists por resolución),
+                // leer la sub-playlist
+                if (segmentUrls.isEmpty() && subPlaylistUrl != null) {
+                    HttpURLConnection subConn = (HttpURLConnection) new URL(subPlaylistUrl).openConnection();
+                    subConn.setRequestProperty("User-Agent",
+                            headers != null && headers.containsKey("User-Agent") ? headers.get("User-Agent")
+                                    : HttpSupport.USER_AGENT);
+                    if (headers != null && headers.containsKey("Referer")) {
+                        subConn.setRequestProperty("Referer", headers.get("Referer"));
+                    }
+                    subConn.setConnectTimeout(15000);
+                    subConn.setReadTimeout(20000);
+                    if (subConn.getResponseCode() == 200) {
+                        java.io.BufferedReader subReader = new java.io.BufferedReader(
+                                new java.io.InputStreamReader(subConn.getInputStream()));
+                        String subBase = subPlaylistUrl.substring(0, subPlaylistUrl.lastIndexOf('/') + 1);
+                        while ((line = subReader.readLine()) != null) {
+                            line = line.trim();
+                            if (!line.isEmpty() && !line.startsWith("#")) {
+                                segmentUrls.add(line.startsWith("http") ? line : subBase + line);
+                            }
+                        }
+                        subReader.close();
+                    }
+                }
+
+                if (!segmentUrls.isEmpty()) {
+                    OutputStream fos = openDownloadOutputStream(activity, fileName);
+                    byte[] buf = new byte[8192];
+                    int totalSegs = segmentUrls.size();
+                    int savedCount = 0;
+                    for (String seg : segmentUrls) {
+                        try {
+                            String segUrl = seg;
+                            HttpURLConnection sConn = null;
+                            for (int r = 0; r < 3; r++) {
+                                sConn = (HttpURLConnection) new URL(segUrl).openConnection();
+                                sConn.setRequestProperty("User-Agent",
+                                        headers != null && headers.containsKey("User-Agent") ? headers.get("User-Agent")
+                                                : HttpSupport.USER_AGENT);
                                 if (headers != null && headers.containsKey("Referer")) {
                                     sConn.setRequestProperty("Referer", headers.get("Referer"));
                                 }
-                                sConn.setConnectTimeout(10000);
+                                sConn.setConnectTimeout(12000);
                                 sConn.setReadTimeout(15000);
-                                if (sConn.getResponseCode() == 200) {
-                                    InputStream is = sConn.getInputStream();
-                                    int n;
-                                    while ((n = is.read(buf)) != -1) {
-                                        fos.write(buf, 0, n);
+                                int sc = sConn.getResponseCode();
+                                if (sc == 301 || sc == 302 || sc == 307 || sc == 308) {
+                                    String loc = sConn.getHeaderField("Location");
+                                    if (loc != null) {
+                                        segUrl = loc.startsWith("http") ? loc
+                                                : new URL(new URL(segUrl), loc).toString();
+                                        sConn.disconnect();
+                                        continue;
                                     }
-                                    is.close();
                                 }
-                            } catch (Exception ignored) {}
+                                break;
+                            }
+                            if (sConn != null && sConn.getResponseCode() == 200) {
+                                InputStream is = sConn.getInputStream();
+                                int n;
+                                while ((n = is.read(buf)) != -1) {
+                                    fos.write(buf, 0, n);
+                                }
+                                is.close();
+                                savedCount++;
+                            }
+                        } catch (Exception ignored) {
                         }
-                        fos.flush();
-                        fos.close();
-
-                        activity.runOnUiThread(() -> {
-                            Toast.makeText(activity, "✓ Descarga completada: " + title + "\nDisponible en tu carpeta Descargas.", Toast.LENGTH_LONG).show();
-                        });
-                        return;
                     }
+                    fos.flush();
+                    fos.close();
+
+                    final int finalSaved = savedCount;
+                    activity.runOnUiThread(() -> {
+                        Toast.makeText(activity, "✓ Descarga completada (" + finalSaved + "/" + totalSegs
+                                + " segmentos): " + title + "\nDisponible en tu carpeta Descargas.", Toast.LENGTH_LONG)
+                                .show();
+                    });
+                    return;
                 }
 
                 downloadBackgroundDirect(activity, title, fileName, videoUrl, headers);
@@ -224,25 +313,48 @@ public final class LeoDownloadManager {
             } catch (Exception e) {
                 android.util.Log.e("LeoDownload", "Error descargando HLS", e);
                 activity.runOnUiThread(() -> {
-                    Toast.makeText(activity, "No se pudo completar la descarga del stream: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    Toast.makeText(activity, "No se pudo completar la descarga del stream: " + e.getMessage(),
+                            Toast.LENGTH_SHORT).show();
                 });
             }
         }, "hls-downloader-" + System.currentTimeMillis()).start();
     }
 
-    private static void downloadBackgroundDirect(Activity activity, String title, String fileName, String videoUrl, Map<String, String> headers) {
+    private static void downloadBackgroundDirect(Activity activity, String title, String fileName, String videoUrl,
+            Map<String, String> headers) {
         new Thread(() -> {
             try {
-                URL url = new URL(videoUrl);
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestProperty("User-Agent", headers != null && headers.containsKey("User-Agent") ? headers.get("User-Agent") : HttpSupport.USER_AGENT);
-                if (headers != null && headers.containsKey("Referer")) {
-                    conn.setRequestProperty("Referer", headers.get("Referer"));
+                String currentUrl = videoUrl;
+                HttpURLConnection conn = null;
+                int redirects = 0;
+                while (redirects < 5) {
+                    conn = (HttpURLConnection) new URL(currentUrl).openConnection();
+                    conn.setRequestProperty("User-Agent",
+                            headers != null && headers.containsKey("User-Agent") ? headers.get("User-Agent")
+                                    : HttpSupport.USER_AGENT);
+                    if (headers != null && headers.containsKey("Referer")) {
+                        conn.setRequestProperty("Referer", headers.get("Referer"));
+                    }
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(25000);
+                    conn.setInstanceFollowRedirects(true);
+                    int code = conn.getResponseCode();
+                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                        String loc = conn.getHeaderField("Location");
+                        if (loc != null && !loc.isEmpty()) {
+                            if (!loc.startsWith("http")) {
+                                loc = new URL(new URL(currentUrl), loc).toString();
+                            }
+                            currentUrl = loc;
+                            conn.disconnect();
+                            redirects++;
+                            continue;
+                        }
+                    }
+                    break;
                 }
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(25000);
 
-                if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
+                if (conn != null && conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
                     InputStream in = conn.getInputStream();
                     OutputStream out = openDownloadOutputStream(activity, fileName);
                     byte[] buf = new byte[8192];
@@ -255,28 +367,41 @@ public final class LeoDownloadManager {
                     in.close();
 
                     activity.runOnUiThread(() -> {
-                        Toast.makeText(activity, "✓ Descarga completada: " + title + "\nGuardado en Descargas.", Toast.LENGTH_LONG).show();
+                        Toast.makeText(activity, "✓ Descarga completada: " + title + "\nGuardado en Descargas.",
+                                Toast.LENGTH_LONG).show();
+                    });
+                } else {
+                    int resp = conn != null ? conn.getResponseCode() : -1;
+                    activity.runOnUiThread(() -> {
+                        Toast.makeText(activity, "Aviso de descarga: Servidor respondió con código " + resp,
+                                Toast.LENGTH_SHORT).show();
                     });
                 }
             } catch (Exception e) {
                 android.util.Log.e("LeoDownload", "Error en descarga directa", e);
+                activity.runOnUiThread(() -> {
+                    Toast.makeText(activity, "Error descargando: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                });
             }
         }, "direct-downloader-" + System.currentTimeMillis()).start();
     }
 
     public static void openDownloadsFolder(Activity activity) {
-        if (activity == null) return;
+        if (activity == null)
+            return;
         try {
             Intent intent = new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS);
             activity.startActivity(intent);
         } catch (Exception e) {
             try {
                 Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-                Uri uri = Uri.parse(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).getPath());
+                Uri uri = Uri.parse(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).getPath());
                 intent.setDataAndType(uri, "*/*");
                 activity.startActivity(Intent.createChooser(intent, "Abrir carpeta de Descargas"));
             } catch (Exception ex) {
-                Toast.makeText(activity, "Abre la app 'Archivos' o 'Descargas' de tu teléfono para ver tus videos.", Toast.LENGTH_LONG).show();
+                Toast.makeText(activity, "Abre la app 'Archivos' o 'Descargas' de tu teléfono para ver tus videos.",
+                        Toast.LENGTH_LONG).show();
             }
         }
     }

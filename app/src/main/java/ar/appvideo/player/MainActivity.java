@@ -478,6 +478,9 @@ public class MainActivity extends Activity {
         if (t.equals(c) || t.contains(c) || c.contains(t)) return true;
         if (!a.isEmpty() && (a.equals(c) || a.contains(c) || c.contains(a))) return true;
 
+        if ((t.contains("cuento de la criada") || a.contains("cuento de la criada")) && (c.contains("handmaid") || c.contains("cuento de la criada"))) return true;
+        if (c.contains("cuento de la criada") && (t.contains("handmaid") || a.contains("handmaid"))) return true;
+
         String[] tWords = t.split(" ");
         String[] cWords = c.split(" ");
         int tMatches = 0;
@@ -1137,15 +1140,25 @@ public class MainActivity extends Activity {
         previewCol.setPadding(dp(18), dp(16), dp(20), dp(16));
         root.addView(previewCol, new LinearLayout.LayoutParams(0, -1, 1));
 
-        // Contenedor del video (no foco para no atrapar el control remoto)
+        // Contenedor del video con foco interactivo y click a pantalla completa
         android.widget.FrameLayout playerWrap = new android.widget.FrameLayout(this);
-        playerWrap.setFocusable(false);
-        playerWrap.setFocusableInTouchMode(false);
+        playerWrap.setFocusable(true);
+        playerWrap.setClickable(true);
+        playerWrap.setOnClickListener(v -> enterLiveTvFullscreen());
         GradientDrawable pwBg = new GradientDrawable();
         pwBg.setColor(Color.BLACK);
         pwBg.setCornerRadius(dp(12));
+        pwBg.setStroke(dp(1), Color.rgb(44, 52, 72));
         playerWrap.setBackground(pwBg);
         playerWrap.setClipToOutline(true);
+        playerWrap.setOnFocusChangeListener((v, f) -> {
+            GradientDrawable pw = new GradientDrawable();
+            pw.setColor(Color.BLACK);
+            pw.setCornerRadius(dp(12));
+            pw.setStroke(dp(f ? 3 : 1), f ? Color.rgb(245, 197, 66) : Color.rgb(44, 52, 72));
+            playerWrap.setBackground(pw);
+            playerWrap.animate().scaleX(f ? 1.02f : 1f).scaleY(f ? 1.02f : 1f).setDuration(120).start();
+        });
 
         liveTvPlayerView = new PlayerView(this);
         liveTvPlayerView.setUseController(false);
@@ -1413,6 +1426,7 @@ public class MainActivity extends Activity {
         liveTvChannelsContainer.removeAllViews();
 
         List<LiveTvEngine.LiveChannel> channels = LiveTvEngine.getChannelsForCategory(this, catId);
+        currentCategoryChannels = channels;
         if (channels.isEmpty()) {
             TextView emptyTxt = text("No hay canales guardados en esta sección.", 14, Color.GRAY);
             emptyTxt.setPadding(dp(12), dp(16), dp(12), dp(16));
@@ -1420,12 +1434,19 @@ public class MainActivity extends Activity {
             return;
         }
 
-        // Si no hay canal activo o cambió de categoría, sintonizar el primero
-        // automáticamente
-        if (activeTvChannel == null || "argentina".equals(catId)) {
-            activeTvChannel = channels.get(0);
-            tuneLiveChannel(activeTvChannel);
+        boolean foundCur = false;
+        if (activeTvChannel != null) {
+            for (LiveTvEngine.LiveChannel c : channels) {
+                if (c.id.equals(activeTvChannel.id)) {
+                    foundCur = true;
+                    break;
+                }
+            }
         }
+        if (!foundCur) {
+            activeTvChannel = channels.get(0);
+        }
+        tuneLiveChannel(activeTvChannel);
 
         for (LiveTvEngine.LiveChannel ch : channels) {
             LinearLayout card = new LinearLayout(this);
@@ -1498,8 +1519,19 @@ public class MainActivity extends Activity {
             card.addView(qBadge);
 
             card.setTag(ch);
+            if (activeTvChannel != null && ch.id.equals(activeTvChannel.id)) {
+                card.post(() -> {
+                    if (liveTvChanScroll != null) {
+                        liveTvChanScroll.smoothScrollTo(0, Math.max(0, card.getTop() - dp(60)));
+                    }
+                });
+            }
             card.setOnClickListener(v -> {
-                tuneLiveChannel(ch);
+                if (activeTvChannel != null && ch.id.equals(activeTvChannel.id)) {
+                    enterLiveTvFullscreen();
+                } else {
+                    tuneLiveChannel(ch);
+                }
             });
             card.setOnFocusChangeListener((v, f) -> {
                 GradientDrawable g = new GradientDrawable();
@@ -1775,12 +1807,20 @@ public class MainActivity extends Activity {
         }
     }
 
+    private java.util.List<LiveTvEngine.LiveChannel> currentCategoryChannels = new java.util.ArrayList<>();
+
     private void enterLiveTvFullscreen() {
         if (activeTvChannel == null)
             return;
         playbackReturnPage = "live_tv";
         page = "live_tv_fullscreen";
-        final LiveTvEngine.LiveChannel ch = activeTvChannel;
+        tuneAndPlayFullscreen(activeTvChannel);
+    }
+
+    private void tuneAndPlayFullscreen(LiveTvEngine.LiveChannel ch) {
+        if (ch == null)
+            return;
+        final String chName = ch.name;
         if (ch.streamUrl != null && ch.streamUrl.contains("lambda-url")) {
             new Thread(() -> {
                 try {
@@ -1801,30 +1841,66 @@ public class MainActivity extends Activity {
                     java.util.Map<String, String> hdrs = new java.util.HashMap<>();
                     hdrs.put("Referer", "https://mitelefe.com/");
                     hdrs.put("Origin", "https://mitelefe.com");
-                    runOnUiThread(() -> playMovie(ch.name, realUrl, "TV en Vivo (" + ch.name + ")", hdrs));
+                    runOnUiThread(() -> playMovie(chName, realUrl, "TV en Vivo (" + chName + ")", hdrs));
                 } catch (Exception e) {
-                    runOnUiThread(() -> playMovie(ch.name, ch.backupUrl, "TV en Vivo (" + ch.name + ")"));
+                    runOnUiThread(() -> playMovie(chName, ch.backupUrl, "TV en Vivo (" + chName + ")"));
+                }
+            }).start();
+        } else if (ch.streamUrl != null && (ch.streamUrl.contains("tvf90.com") || ch.streamUrl.contains("r=") || ch.streamUrl.contains("stream="))
+                && !ch.streamUrl.contains(".m3u8")) {
+            new Thread(() -> {
+                try {
+                    java.util.Map<String, String> hdrs = new java.util.HashMap<>();
+                    String realUrl = LiveTvEngine.resolveDynamicStream(ch.streamUrl, hdrs);
+                    if (realUrl != null && !realUrl.isEmpty() && realUrl.startsWith("http")) {
+                        runOnUiThread(() -> playMovie(chName, realUrl, "TV en Vivo (" + chName + ")", hdrs));
+                    } else {
+                        runOnUiThread(() -> playMovie(chName, ch.backupUrl, "TV en Vivo (" + chName + ")"));
+                    }
+                } catch (Exception e) {
+                    runOnUiThread(() -> playMovie(chName, ch.backupUrl, "TV en Vivo (" + chName + ")"));
                 }
             }).start();
         } else {
-            java.util.Map<String, String> hdrs = null;
+            java.util.Map<String, String> hdrs = new java.util.HashMap<>();
             if (ch.streamUrl != null && ch.streamUrl.contains("eltrecetv")) {
-                hdrs = new java.util.HashMap<>();
                 hdrs.put("Referer", "https://www.eltrecetv.com.ar/");
                 hdrs.put("Origin", "https://www.eltrecetv.com.ar");
             } else if (ch.streamUrl != null
                     && (ch.streamUrl.contains("vodgc.net") || ch.streamUrl.contains("tn.com.ar"))) {
-                hdrs = new java.util.HashMap<>();
                 hdrs.put("Referer", "https://tn.com.ar/");
                 hdrs.put("Origin", "https://tn.com.ar");
             } else if (ch.streamUrl != null
                     && (ch.streamUrl.contains("qaotic.net") || ch.streamUrl.contains("americatv"))) {
-                hdrs = new java.util.HashMap<>();
                 hdrs.put("Referer", "https://www.americatv.com.ar/");
                 hdrs.put("Origin", "https://www.americatv.com.ar");
             }
-            playMovie(ch.name, ch.streamUrl, "TV en Vivo (" + ch.name + ")", hdrs);
+            playMovie(chName, ch.streamUrl, "TV en Vivo (" + chName + ")", hdrs.isEmpty() ? null : hdrs);
         }
+    }
+
+    private void zapLiveChannel(int delta) {
+        if (currentCategoryChannels == null || currentCategoryChannels.isEmpty()) {
+            currentCategoryChannels = LiveTvEngine.getChannelsForCategory(this, "argentina");
+        }
+        if (currentCategoryChannels == null || currentCategoryChannels.isEmpty())
+            return;
+        int curIdx = 0;
+        if (activeTvChannel != null) {
+            for (int i = 0; i < currentCategoryChannels.size(); i++) {
+                if (currentCategoryChannels.get(i).id.equals(activeTvChannel.id)) {
+                    curIdx = i;
+                    break;
+                }
+            }
+        }
+        int nextIdx = (curIdx + delta) % currentCategoryChannels.size();
+        if (nextIdx < 0) nextIdx += currentCategoryChannels.size();
+        LiveTvEngine.LiveChannel nextCh = currentCategoryChannels.get(nextIdx);
+        activeTvChannel = nextCh;
+        showPlayerHud("📺  [CH " + (nextIdx + 1) + "/" + currentCategoryChannels.size() + "]  " + nextCh.name + "\n"
+                + (nextCh.epgTitle != null && !nextCh.epgTitle.isEmpty() ? nextCh.epgTitle : "En Vivo"));
+        tuneAndPlayFullscreen(nextCh);
     }
 
     private void addLiveTvCategoryCard(GridLayout grid, String title, String subtitle, String icon, int accentColor,
@@ -3668,6 +3744,18 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static int extractYearFromTitle(String title) {
+        if (title == null) return 0;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\b(19\\d\\d|20\\d\\d)\\b").matcher(title);
+        int last = 0;
+        while (m.find()) {
+            try {
+                last = Integer.parseInt(m.group(1));
+            } catch (Exception ignored) {}
+        }
+        return last;
+    }
+
     private android.view.View createPosterCard(PosterItem item) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -3729,16 +3817,18 @@ public class MainActivity extends Activity {
             posterWrap.addView(resumeBadge, rblp);
         }
 
+        final int y = item.year > 0 ? item.year : extractYearFromTitle(item.title);
+        final String yStr = y > 0 ? "  ·  " + y : "";
         RatingEngine.RatingInfo rInfo = RatingEngine.getRating(item.title, item.year, item.isSeries, this);
         final TextView meta;
         if (rInfo.hasScore()) {
-            meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s", rInfo.score, rInfo.source), 12,
+            meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s%s", rInfo.score, rInfo.source, yStr), 12,
                     Color.rgb(245, 197, 66));
         } else {
-            meta = text("Sin calificación", 12, Color.rgb(170, 180, 195));
+            meta = text(y > 0 ? "Sin calificación" + yStr : "Sin calificación", 12, Color.rgb(170, 180, 195));
             RatingEngine.resolveRatingAsync(item.title, item.year, item.isSeries, item.rawEntry, this, r -> {
                 if (r != null && r.hasScore()) {
-                    meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s", r.score, r.source));
+                    meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s", r.score, r.source, yStr));
                     meta.setTextColor(Color.rgb(245, 197, 66));
                 }
             });
@@ -3825,16 +3915,18 @@ public class MainActivity extends Activity {
         }
         card.addView(posterWrap, new LinearLayout.LayoutParams(168, 242));
 
+        final int y = item.year > 0 ? item.year : extractYearFromTitle(item.title);
+        final String yStr = y > 0 ? "  ·  " + y : "";
         RatingEngine.RatingInfo rInfo = RatingEngine.getRating(item.title, item.year, item.isSeries, this);
         final TextView meta;
         if (rInfo.hasScore()) {
-            meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s", rInfo.score, rInfo.source), 11,
+            meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s%s", rInfo.score, rInfo.source, yStr), 11,
                     Color.rgb(245, 197, 66));
         } else {
-            meta = text("Sin calificación", 11, Color.rgb(170, 180, 195));
+            meta = text(y > 0 ? "Sin calificación" + yStr : "Sin calificación", 11, Color.rgb(170, 180, 195));
             RatingEngine.resolveRatingAsync(item.title, item.year, item.isSeries, item.rawEntry, this, r -> {
                 if (r != null && r.hasScore()) {
-                    meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s", r.score, r.source));
+                    meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s", r.score, r.source, yStr));
                     meta.setTextColor(Color.rgb(245, 197, 66));
                 }
             });
@@ -4068,7 +4160,16 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String currentCategoryGridTitle = null;
+    private String currentCategoryGridProvider = null;
+    private String currentCategoryGridKind = null;
+    private String currentCategoryGridQuery = null;
+
     private void showCategoryGridView(String categoryTitle, String providerName, String kind, String query) {
+        currentCategoryGridTitle = categoryTitle;
+        currentCategoryGridProvider = providerName;
+        currentCategoryGridKind = kind;
+        currentCategoryGridQuery = query;
         if (catalogBrowser != null) {
             catalogBrowser.dispose();
             catalogBrowser = null;
@@ -4200,21 +4301,89 @@ public class MainActivity extends Activity {
                 });
                 new Thread(() -> {
                     try {
-                        final CatalogData.CatalogPage res = prov.catalog(kind, query, pageToLoad);
                         final java.util.List<PosterItem> newItems = new java.util.ArrayList<>();
-                        if (res != null && !res.entries.isEmpty()) {
-                            for (CatalogData.Entry e : res.entries) {
-                                newItems.add(new PosterItem(
-                                        e.title,
-                                        e.year > 0 ? e.year : 2026,
-                                        !e.isMovie(),
-                                        e.poster,
-                                        providerName,
-                                        e.title,
-                                        e));
+                        final boolean[] nextAvailable = new boolean[] { false };
+
+                        if ("YouTube+".equals(providerName) || (categoryTitle != null && categoryTitle.contains("Conciertos"))) {
+                            String q = (query != null && !query.trim().isEmpty()) ? query : "concierto completo recital en vivo hd";
+                            java.util.List<CatalogData.Entry> ytRes = YouTubeEngine.search(q);
+                            if (ytRes != null && !ytRes.isEmpty()) {
+                                for (CatalogData.Entry e : ytRes) {
+                                    newItems.add(new PosterItem(e.title, e.year > 0 ? e.year : 2024, false, e.poster, "YouTube+", e.title, e));
+                                }
+                            }
+                            nextAvailable[0] = false;
+                        } else {
+                            CatalogData.CatalogPage res = null;
+                            try {
+                                if (prov != null) {
+                                    res = prov.catalog(kind, query, pageToLoad);
+                                }
+                            } catch (Exception ignored) {}
+
+                            boolean isTurkish = (categoryTitle != null && categoryTitle.contains("Turcas")) || (kind != null && kind.contains("tr"));
+
+                            if (res != null && !res.entries.isEmpty()) {
+                                for (CatalogData.Entry e : res.entries) {
+                                    if (isTurkish && isNonTurkishTitle(e.title)) continue;
+                                    newItems.add(new PosterItem(
+                                            e.title,
+                                            e.year > 0 ? e.year : 2026,
+                                            !e.isMovie(),
+                                            e.poster,
+                                            providerName,
+                                            e.title,
+                                            e));
+                                }
+                                nextAvailable[0] = res.next || res.entries.size() >= 12;
+                            }
+
+                            // Si es catálogo turco y llegamos a la página 3 o se acabaron los items de CineHax, ampliar con TMDB
+                            if (isTurkish && (newItems.size() < 12 || pageToLoad >= 3)) {
+                                try {
+                                    int tmdbPage = Math.max(1, pageToLoad);
+                                    String tmdbUrl = "https://api.themoviedb.org/3/discover/tv?api_key=45a7698501e74f826a7e0fe7b12e83fb&with_origin_country=TR&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
+                                    HttpURLConnection tConn = (HttpURLConnection) new URL(tmdbUrl).openConnection();
+                                    tConn.setRequestProperty("User-Agent", HttpSupport.USER_AGENT);
+                                    tConn.setConnectTimeout(8000);
+                                    tConn.setReadTimeout(10000);
+                                    if (tConn.getResponseCode() == 200) {
+                                        BufferedReader tbr = new BufferedReader(new InputStreamReader(tConn.getInputStream()));
+                                        StringBuilder tsb = new StringBuilder();
+                                        String tline;
+                                        while ((tline = tbr.readLine()) != null) tsb.append(tline);
+                                        tbr.close();
+                                        JSONObject tj = new JSONObject(tsb.toString());
+                                        JSONArray tarr = tj.optJSONArray("results");
+                                        if (tarr != null) {
+                                            for (int ti = 0; ti < tarr.length(); ti++) {
+                                                JSONObject to = tarr.optJSONObject(ti);
+                                                if (to == null) continue;
+                                                String tTitle = to.optString("name", to.optString("original_name", ""));
+                                                if (isNonTurkishTitle(tTitle)) continue;
+                                                String posterPath = to.optString("poster_path", "");
+                                                String pUrl = posterPath.startsWith("/") ? "https://image.tmdb.org/t/p/w342" + posterPath : "";
+                                                int tYear = 0;
+                                                String firstAir = to.optString("first_air_date", "");
+                                                if (firstAir.length() >= 4) {
+                                                    try { tYear = Integer.parseInt(firstAir.substring(0, 4)); } catch (Exception ignored) {}
+                                                }
+                                                // Evitar duplicados
+                                                boolean dup = false;
+                                                for (PosterItem existing : newItems) {
+                                                    if (existing.title.equalsIgnoreCase(tTitle)) { dup = true; break; }
+                                                }
+                                                if (!dup) {
+                                                    newItems.add(new PosterItem(tTitle, tYear > 0 ? tYear : 2024, true, pUrl, "CineHax", tTitle, null));
+                                                }
+                                            }
+                                            int totalPages = tj.optInt("total_pages", 1);
+                                            nextAvailable[0] = tmdbPage < totalPages;
+                                        }
+                                    }
+                                } catch (Exception ignored) {}
                             }
                         }
-                        final boolean nextAvailable = res != null && (res.next || res.entries.size() >= 12);
                         runOnUiThread(() -> {
                             if (!page.equals("category_grid") || isDestroyed())
                                 return;
@@ -4227,7 +4396,7 @@ public class MainActivity extends Activity {
                             }
                             totalLoaded[0] += newItems.size();
                             currentPage[0]++;
-                            hasMore[0] = nextAvailable;
+                            hasMore[0] = nextAvailable[0];
 
                             int screenWidth = getResources().getDisplayMetrics().widthPixels;
                             int cardWidth = Math.max(dp(140), (screenWidth - dp(90)) / 6);
@@ -4329,16 +4498,18 @@ public class MainActivity extends Activity {
         int posterH = (int) (cardWidth * 1.45f);
         card.addView(posterWrap, new LinearLayout.LayoutParams(-1, posterH));
 
+        final int y = item.year > 0 ? item.year : extractYearFromTitle(item.title);
+        final String yStr = y > 0 ? "  ·  " + y : "";
         RatingEngine.RatingInfo rInfo = RatingEngine.getRating(item.title, item.year, item.isSeries, this);
         final TextView meta;
         if (rInfo.hasScore()) {
-            meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s", rInfo.score, rInfo.source), 11,
+            meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s%s", rInfo.score, rInfo.source, yStr), 11,
                     Color.rgb(245, 197, 66));
         } else {
-            meta = text("Sin calificación", 11, Color.rgb(170, 180, 195));
+            meta = text(y > 0 ? "Sin calificación" + yStr : "Sin calificación", 11, Color.rgb(170, 180, 195));
             RatingEngine.resolveRatingAsync(item.title, item.year, item.isSeries, item.rawEntry, this, r -> {
                 if (r != null && r.hasScore()) {
-                    meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s", r.score, r.source));
+                    meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s", r.score, r.source, yStr));
                     meta.setTextColor(Color.rgb(245, 197, 66));
                 }
             });
@@ -4525,9 +4696,49 @@ public class MainActivity extends Activity {
                 return t;
             });
 
+    public static boolean isNonTurkishTitle(String title) {
+        if (title == null) return false;
+        String t = title.toLowerCase(java.util.Locale.ROOT);
+        return t.contains("hitman")
+                || t.contains("scorpion")
+                || t.contains("busqueda implacable")
+                || t.contains("búsqueda implacable")
+                || t.contains("taken")
+                || t.contains("triangulo de la tristeza")
+                || t.contains("triángulo de la tristeza")
+                || t.contains("valor sentimental");
+    }
+
     private void populateLiveRow(LinearLayout rail, String providerName, String kind, String query, int pageNum,
             int offset, boolean isPrimaryRow,
             String categoryTitle, String carouselId) {
+        if ("YouTube+".equals(providerName) || "live_music".equals(carouselId)) {
+            ROW_LOADER_EXECUTOR.execute(() -> {
+                try {
+                    String q = (query != null && !query.trim().isEmpty()) ? query : "concierto completo recital en vivo hd";
+                    java.util.List<CatalogData.Entry> results = YouTubeEngine.search(q);
+                    if (results != null && !results.isEmpty()) {
+                        java.util.List<PosterItem> live = new java.util.ArrayList<>();
+                        for (int i = offset; i < results.size() && live.size() < 14; i++) {
+                            CatalogData.Entry e = results.get(i);
+                            live.add(new PosterItem(e.title, e.year > 0 ? e.year : 2024, false, e.poster, "YouTube+", e.title, e));
+                        }
+                        if (!live.isEmpty()) {
+                            runOnUiThread(() -> {
+                                if (!page.equals("home") || isDestroyed()) return;
+                                rail.removeAllViews();
+                                for (PosterItem item : live) {
+                                    rail.addView(createPosterCard(item));
+                                }
+                                rail.addView(createSeeAllCard(categoryTitle, "YouTube+", kind, query, carouselId));
+                            });
+                        }
+                    }
+                } catch (Exception ignored) {}
+            });
+            return;
+        }
+
         VideoProvider prov = VideoProviders.find(providerName);
         if (prov == null)
             return;
@@ -4539,6 +4750,9 @@ public class MainActivity extends Activity {
                 java.util.List<PosterItem> live = new java.util.ArrayList<>();
                 for (int i = offset; i < res.entries.size() && live.size() < 14; i++) {
                     CatalogData.Entry e = res.entries.get(i);
+                    if ("country:tr".equals(kind) || (categoryTitle != null && categoryTitle.contains("Turcas"))) {
+                        if (isNonTurkishTitle(e.title)) continue;
+                    }
                     boolean isAnimeRow = "LatAnime".equals(providerName) || "TioAnime".equals(providerName)
                             || "JKAnime".equals(providerName) || "anime".equals(kind)
                             || "shonen".equals(carouselId) || "anime_airing".equals(carouselId)
@@ -4705,29 +4919,29 @@ public class MainActivity extends Activity {
     private java.util.List<PosterItem> defaultLiveConcerts() {
         return java.util.Arrays.asList(
                 new PosterItem("Queen: Live at Wembley Stadium HD", 1986, false,
-                        "https://i.ytimg.com/vi/eQsM6u0c0ks/hqdefault.jpg", "YouTube+",
+                        "https://i.ytimg.com/vi/fJ9rUzIMcZQ/hqdefault.jpg", "YouTube+",
                         "Queen Live at Wembley recital completo", null),
                 new PosterItem("Soda Stereo: Gira Me Verás Volver Completo", 2007, false,
-                        "https://i.ytimg.com/vi/qQGj4M6T7d0/hqdefault.jpg", "YouTube+",
+                        "https://i.ytimg.com/vi/pU14-U7Xf0M/hqdefault.jpg", "YouTube+",
                         "Soda Stereo Me Veras Volver recital completo hd", null),
                 new PosterItem("Coldplay: Live in Buenos Aires River Plate", 2022, false,
-                        "https://i.ytimg.com/vi/4m2pX7p9m30/hqdefault.jpg", "YouTube+",
+                        "https://i.ytimg.com/vi/1exN_y_aYhU/hqdefault.jpg", "YouTube+",
                         "Coldplay Live in Buenos Aires concierto completo hd", null),
                 new PosterItem("Gustavo Cerati: Ahí Vamos en Vivo HD", 2007, false,
-                        "https://i.ytimg.com/vi/8m3K4q7P9e0/hqdefault.jpg", "YouTube+",
+                        "https://i.ytimg.com/vi/G9gU6r0Zl8w/hqdefault.jpg", "YouTube+",
                         "Gustavo Cerati Ahi Vamos recital completo hd", null),
                 new PosterItem("AC/DC: Live at River Plate Completo", 2009, false,
-                        "https://i.ytimg.com/vi/n_GFN3a0yj0/hqdefault.jpg", "YouTube+",
+                        "https://i.ytimg.com/vi/g2V_j874f6s/hqdefault.jpg", "YouTube+",
                         "ACDC Live at River Plate concierto completo", null),
                 new PosterItem("Los Redondos: Racing Club en Vivo HD", 1998, false,
-                        "https://i.ytimg.com/vi/5m2pX7p9m30/hqdefault.jpg", "YouTube+",
+                        "https://i.ytimg.com/vi/X5q3K6W6-1g/hqdefault.jpg", "YouTube+",
                         "Patricio Rey Redondos Racing en vivo recital completo", null),
                 new PosterItem("Pink Floyd: P.U.L.S.E. Concierto Completo", 1994, false,
-                        "https://i.ytimg.com/vi/3m4P9q7P9e0/hqdefault.jpg", "YouTube+",
+                        "https://i.ytimg.com/vi/2T_obaO46Bo/hqdefault.jpg", "YouTube+",
                         "Pink Floyd Pulse full concert hd", null),
-                new PosterItem("MTV Unplugged: Charly García & Cadillacs", 1995, false,
-                        "https://i.ytimg.com/vi/9m2pX7p9m30/hqdefault.jpg", "YouTube+",
-                        "Charly Garcia MTV Unplugged recital completo", null));
+                new PosterItem("Nirvana: Live at the Paramount HD", 1991, false,
+                        "https://i.ytimg.com/vi/1KDxHs5vCq8/hqdefault.jpg", "YouTube+",
+                        "Nirvana Live at the Paramount full concert", null));
     }
 
     private java.util.List<PosterItem> defaultAdultChannelsPosters() {
@@ -5514,10 +5728,16 @@ public class MainActivity extends Activity {
         bLp.setMargins(dp(6), dp(8), dp(18), dp(16));
         bannerCard.setLayoutParams(bLp);
 
-        // 1. Imagen de Fondo Panorámica (Backdrop 16:9 completo)
+        // 1. Imagen de Fondo Panorámica con capa ambiental y ajuste sin cortes (estilo Vyse TV)
+        final ImageView heroBgImg = new ImageView(this);
+        heroBgImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        heroBgImg.setAlpha(0.28f);
+        bannerCard.addView(heroBgImg, new android.widget.FrameLayout.LayoutParams(-1, -1));
+
         final ImageView heroImg = new ImageView(this);
-        heroImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        bannerCard.addView(heroImg, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        heroImg.setScaleType(ImageView.ScaleType.FIT_END);
+        android.widget.FrameLayout.LayoutParams hiLp = new android.widget.FrameLayout.LayoutParams(-1, -1, Gravity.END);
+        bannerCard.addView(heroImg, hiLp);
 
         // 2. Degradado horizontal cinematográfico (más oscuro a la izquierda para el texto)
         View gradLeft = new View(this);
@@ -5651,6 +5871,7 @@ public class MainActivity extends Activity {
             heroTitle.setText(it.title);
             heroMeta.setText(it.meta);
             heroSyn.setText(it.synopsis);
+            CatalogBrowser.loadPoster(this, heroBgImg, it.backdropUrl);
             CatalogBrowser.loadPoster(this, heroImg, it.backdropUrl);
             updateDots.run();
 
@@ -6853,6 +7074,12 @@ public class MainActivity extends Activity {
     private void openEntryDetail(CatalogData.Entry entry) {
         if (entry == null)
             return;
+        final String prevPage = page;
+        final String prevCatTitle = currentCategoryGridTitle;
+        final String prevCatProv = currentCategoryGridProvider;
+        final String prevCatKind = currentCategoryGridKind;
+        final String prevCatQuery = currentCategoryGridQuery;
+
         String targetProvider = (entry.providerName != null && !entry.providerName.isEmpty()
                 && !"Catálogo Global TV".equals(entry.providerName)) ? entry.providerName : activeProvider;
         VideoProvider prov = VideoProviders.find(targetProvider);
@@ -6862,6 +7089,11 @@ public class MainActivity extends Activity {
             CatalogBrowser.State st = new CatalogBrowser.State();
             st.kind = entry.isMovie() ? "movie" : "serie";
             st.selected = entry;
+            if ("category_grid".equals(prevPage)) {
+                st.backStack.push(() -> showCategoryGridView(prevCatTitle, prevCatProv, prevCatKind, prevCatQuery));
+            } else if ("home".equals(prevPage)) {
+                st.backStack.push(this::home);
+            }
             catalogStates.put(prov.name(), st);
             openChannel(prov.name());
         }
@@ -9412,8 +9644,13 @@ public class MainActivity extends Activity {
                         : new String[] { "CineHax", "SoloLatino", "CineCalidad", "Seriesflix", "Cuevana", "Pelispedia", "Pelisplus", "Moflix", "GoodStream", "LatAnime", "TioAnime", "SeriesMetro", "FlixLatam", "HenaoJara" };
                 String cleanTitle = entry.title == null ? "" : entry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim();
                 String altTitle = entry.originalTitle == null ? "" : entry.originalTitle.trim();
-                String[] queries = altTitle.isEmpty() ? new String[] { cleanTitle }
-                        : new String[] { cleanTitle, altTitle };
+                java.util.List<String> queryList = new java.util.ArrayList<>();
+                if (!cleanTitle.isEmpty()) queryList.add(cleanTitle);
+                if (!altTitle.isEmpty() && !queryList.contains(altTitle)) queryList.add(altTitle);
+                if (cleanTitle.toLowerCase().contains("cuento de la criada") && !queryList.contains("The Handmaid's Tale")) {
+                    queryList.add("The Handmaid's Tale");
+                }
+                String[] queries = queryList.toArray(new String[0]);
                 outer: for (String pName : fallbackProviders) {
                     VideoProvider vp = VideoProviders.find(pName);
                     if (vp == null)
@@ -9513,8 +9750,13 @@ public class MainActivity extends Activity {
                         : new String[] { "CineHax", "SoloLatino", "CineCalidad", "Seriesflix", "Cuevana", "Pelispedia", "Pelisplus", "Moflix", "GoodStream", "LatAnime", "TioAnime", "SeriesMetro", "FlixLatam", "HenaoJara" };
                 String cleanTitle = entry.title == null ? "" : entry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim();
                 String altTitle = entry.originalTitle == null ? "" : entry.originalTitle.trim();
-                String[] queries = altTitle.isEmpty() ? new String[] { cleanTitle }
-                        : new String[] { cleanTitle, altTitle };
+                java.util.List<String> queryList = new java.util.ArrayList<>();
+                if (!cleanTitle.isEmpty()) queryList.add(cleanTitle);
+                if (!altTitle.isEmpty() && !queryList.contains(altTitle)) queryList.add(altTitle);
+                if (cleanTitle.toLowerCase().contains("cuento de la criada") && !queryList.contains("The Handmaid's Tale")) {
+                    queryList.add("The Handmaid's Tale");
+                }
+                String[] queries = queryList.toArray(new String[0]);
                 outer: for (String pName : fallbackProviders) {
                     VideoProvider vp = VideoProviders.find(pName);
                     if (vp == null)
@@ -10661,6 +10903,18 @@ public class MainActivity extends Activity {
         if (page.equals("playing") && externalPlayer != null) {
             int key = event.getKeyCode();
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                // Modo Zapping en vivo como un televisor real (Arriba / Abajo o Channel +/-)
+                if ("live_tv".equals(playbackReturnPage) || "live_tv_fullscreen".equals(playbackReturnPage)
+                        || (playingChannel != null && (playingChannel.startsWith("TV") || playingChannel.contains("Deportes") || playingChannel.contains("Live")))) {
+                    if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_CHANNEL_UP) {
+                        zapLiveChannel(-1);
+                        return true;
+                    } else if (key == KeyEvent.KEYCODE_DPAD_DOWN || key == KeyEvent.KEYCODE_CHANNEL_DOWN) {
+                        zapLiveChannel(1);
+                        return true;
+                    }
+                }
+
                 if (key == KeyEvent.KEYCODE_DPAD_RIGHT || key == KeyEvent.KEYCODE_DPAD_LEFT) {
                     scheduleOsdHide(4000);
                     long curPos = externalPlayer.getCurrentPosition();
@@ -10971,6 +11225,10 @@ public class MainActivity extends Activity {
         } else if ("live_tv_fullscreen".equals(page)) {
             page = "live_tv";
             showLiveTvStudio();
+        } else if (catalogBrowser != null && catalogBrowser.back()) {
+            return;
+        } else if ("category_grid".equals(page)) {
+            returnToHomeFromCategoryGrid();
         } else if ("live_tv".equals(page)) {
             home();
         } else if ("lunified_search".equals(page)) {

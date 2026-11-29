@@ -1,10 +1,13 @@
 package ar.appvideo.player;
 
 import android.app.Activity;
+import android.content.Context;
+import java.io.File;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.LruCache;
@@ -69,14 +72,38 @@ public final class CatalogBrowser {
         final Stack<Runnable> backStack = new Stack<>();
     }
 
-    private static final ExecutorService NETWORK = Executors.newFixedThreadPool(4);
-    private static final ExecutorService IMAGES = Executors.newFixedThreadPool(4);
-    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
+    private static final ExecutorService NETWORK = Executors.newFixedThreadPool(6);
+    private static final ExecutorService IMAGES = Executors.newFixedThreadPool(12);
+    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(48 * 1024 * 1024) {
         @Override
         protected int sizeOf(String key, Bitmap value) {
             return value.getAllocationByteCount();
         }
     };
+
+    public static File getPosterDiskCacheDir(Context ctx) {
+        if (ctx == null) return null;
+        File dir = new File(ctx.getCacheDir(), "posters");
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+        return dir;
+    }
+
+    public static String getCacheKey(String url) {
+        if (url == null) return "unknown";
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("MD5");
+            byte[] b = md.digest(url.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte x : b) {
+                sb.append(String.format("%02x", x));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return String.valueOf(Math.abs(url.hashCode()));
+        }
+    }
 
     private final Activity activity;
     private final Host host;
@@ -393,16 +420,18 @@ public final class CatalogBrowser {
         meta.setPadding(4, 6, 4, 2);
 
         RatingEngine.RatingInfo rInfo = RatingEngine.getRating(entry, activity);
-        String kindTag = entry.isMovie() ? (entry.year > 0 ? String.valueOf(entry.year) : "CINE") : "SERIE";
+        final int year = entry.year;
+        final String yearStr = year > 0 ? "  ·  " + year : "";
+        final String kindSuffix = entry.isMovie() ? "" : "  ·  SERIE";
         if (rInfo.hasScore()) {
-            meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s  ·  %s", rInfo.score, rInfo.source, kindTag));
+            meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s%s", rInfo.score, rInfo.source, yearStr, kindSuffix));
             meta.setTextColor(Color.rgb(245, 197, 66));
         } else {
-            meta.setText("Sin calificación  ·  " + kindTag);
+            meta.setText(year > 0 ? "Sin calificación  ·  " + year + kindSuffix : "Sin calificación" + kindSuffix);
             meta.setTextColor(Color.rgb(175, 185, 200));
             RatingEngine.resolveRatingAsync(entry.title, entry.year, !entry.isMovie(), entry, activity, r -> {
                 if (r != null && r.hasScore()) {
-                    meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s  ·  %s", r.score, r.source, kindTag));
+                    meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s%s", r.score, r.source, yearStr, kindSuffix));
                     meta.setTextColor(Color.rgb(245, 197, 66));
                 }
             });
@@ -447,6 +476,47 @@ public final class CatalogBrowser {
         target.setImageDrawable(null);
         target.setTag(address);
         IMAGES.submit(() -> {
+            File diskCacheDir = getPosterDiskCacheDir(act);
+            String cacheKey = getCacheKey(address);
+            File diskFile = diskCacheDir != null ? new File(diskCacheDir, cacheKey + ".bin") : null;
+
+            // 1. Verificar si ya existe en almacenamiento local (Carga instantánea < 15ms)
+            if (diskFile != null && diskFile.exists() && diskFile.length() > 500) {
+                try {
+                    BitmapFactory.Options boundsOpts = new BitmapFactory.Options();
+                    boundsOpts.inJustDecodeBounds = true;
+                    BitmapFactory.decodeFile(diskFile.getAbsolutePath(), boundsOpts);
+
+                    int targetW = 320;
+                    int targetH = 480;
+                    int inSampleSize = 1;
+                    if (boundsOpts.outHeight > targetH || boundsOpts.outWidth > targetW) {
+                        int halfH = boundsOpts.outHeight / 2;
+                        int halfW = boundsOpts.outWidth / 2;
+                        while ((halfH / inSampleSize) >= targetH && (halfW / inSampleSize) >= targetW) {
+                            inSampleSize *= 2;
+                        }
+                    }
+
+                    BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
+                    decodeOpts.inSampleSize = Math.max(1, inSampleSize);
+                    decodeOpts.inPreferredConfig = Bitmap.Config.RGB_565;
+                    decodeOpts.inDither = true;
+
+                    Bitmap diskBitmap = BitmapFactory.decodeFile(diskFile.getAbsolutePath(), decodeOpts);
+                    if (diskBitmap != null) {
+                        CACHE.put(address, diskBitmap);
+                        act.runOnUiThread(() -> {
+                            if (!act.isDestroyed() && address.equals(target.getTag())) {
+                                target.setImageBitmap(diskBitmap);
+                            }
+                        });
+                        return;
+                    }
+                } catch (Throwable ignored) {}
+            }
+
+            // 2. Si no está en disco, descargar vía HTTP y almacenar localmente
             HttpURLConnection conn = null;
             InputStream in = null;
             try {
@@ -491,6 +561,18 @@ public final class CatalogBrowser {
                 byte[] data = buffer.toByteArray();
                 if (data.length == 0)
                     return;
+
+                // Guardar en caché de disco para futuros arranques instantáneos
+                if (diskFile != null) {
+                    try {
+                        File tmpFile = new File(diskCacheDir, cacheKey + ".tmp");
+                        java.io.FileOutputStream fos = new java.io.FileOutputStream(tmpFile);
+                        fos.write(data);
+                        fos.flush();
+                        fos.close();
+                        tmpFile.renameTo(diskFile);
+                    } catch (Throwable ignored) {}
+                }
 
                 BitmapFactory.Options boundsOpts = new BitmapFactory.Options();
                 boundsOpts.inJustDecodeBounds = true;
@@ -782,6 +864,29 @@ public final class CatalogBrowser {
             tLp.setMargins(4, 6, 10, 6);
         }
 
+        Button reportCatBtn = button(actionsRow, "⚠️  Categoría incorrecta", () -> {
+            try {
+                android.content.SharedPreferences sp = activity.getSharedPreferences("flagged_categories", Context.MODE_PRIVATE);
+                String existing = sp.getString("reports", "[]");
+                org.json.JSONArray arr = new org.json.JSONArray(existing);
+                org.json.JSONObject rep = new org.json.JSONObject();
+                rep.put("title", entry.title);
+                rep.put("year", entry.year);
+                rep.put("kind", entry.kind);
+                rep.put("provider", entry.providerName != null ? entry.providerName : provider.name());
+                rep.put("timestamp", System.currentTimeMillis());
+                arr.put(rep);
+                sp.edit().putString("reports", arr.toString()).apply();
+                Toast.makeText(activity, "✓ Reportado: '" + entry.title + "' guardado como categoría incorrecta para revisión.", Toast.LENGTH_LONG).show();
+            } catch (Exception ex) {
+                Toast.makeText(activity, "✓ Reporte guardado localmente.", Toast.LENGTH_SHORT).show();
+            }
+        }, 260);
+        LinearLayout.LayoutParams rcLp = (LinearLayout.LayoutParams) reportCatBtn.getLayoutParams();
+        if (rcLp != null) {
+            rcLp.setMargins(4, 6, 10, 6);
+        }
+
         // SECCIÓN 1: REPARTO Y ACTORES CON FICHAS INDIVIDUALES (Estilo Zapp TV
         // RowPersonLiteInfoTemplate)
         LinearLayout castSection = new LinearLayout(activity);
@@ -834,7 +939,7 @@ public final class CatalogBrowser {
             results.addView(epSection, epSecLp);
 
             TextView epHeader = new TextView(activity);
-            epHeader.setText("TEMPORADAS Y CAPÍTULOS");
+            epHeader.setText("TEMPORADAS Y CAPÍTULOS  ·  LÍNEA CRONOLÓGICA");
             epHeader.setTextSize(18);
             epHeader.setTextColor(Color.WHITE);
             epHeader.setTypeface(null, Typeface.BOLD);
@@ -856,9 +961,13 @@ public final class CatalogBrowser {
             TextView epLoading = label("Cargando temporadas y capítulos...", 15);
             epSection.addView(epLoading);
 
+            HorizontalScrollView epScroll = new HorizontalScrollView(activity);
+            epScroll.setHorizontalScrollBarEnabled(false);
             LinearLayout epListContainer = new LinearLayout(activity);
-            epListContainer.setOrientation(LinearLayout.VERTICAL);
-            epSection.addView(epListContainer);
+            epListContainer.setOrientation(LinearLayout.HORIZONTAL);
+            epListContainer.setPadding(dp(4), dp(8), dp(24), dp(16));
+            epScroll.addView(epListContainer);
+            epSection.addView(epScroll);
 
             NETWORK.submit(() -> {
                 final JSONArray seasons = ZappCatalogEngine.fetchSeasonsWithFallback(entry, provider);
@@ -870,6 +979,7 @@ public final class CatalogBrowser {
                         return;
                     }
                     int firstSeason = 1;
+                    final List<Button> seasonButtons = new ArrayList<>();
                     for (int i = 0; i < seasons.length(); i++) {
                         JSONObject sObj = seasons.optJSONObject(i);
                         if (sObj == null)
@@ -881,8 +991,15 @@ public final class CatalogBrowser {
                         if (sObj.has("count") && sObj.optInt("count") > 0) {
                             sLabel += " (" + sObj.optInt("count") + " caps.)";
                         }
-                        button(seasonBar, sLabel, () -> loadSeasonEpisodesVisual(entry, sNum, rangeBar, epLoading,
-                                epListContainer, token), -2);
+                        final int sIndex = i;
+                        Button sBtn = button(seasonBar, sLabel, () -> {
+                            updateSeasonButtons(seasonButtons, sIndex);
+                            loadSeasonEpisodesVisual(entry, sNum, rangeBar, epLoading, epListContainer, token);
+                        }, -2);
+                        seasonButtons.add(sBtn);
+                    }
+                    if (!seasonButtons.isEmpty()) {
+                        updateSeasonButtons(seasonButtons, 0);
                     }
                     loadSeasonEpisodesVisual(entry, firstSeason, rangeBar, epLoading, epListContainer, token);
                 });
@@ -893,47 +1010,192 @@ public final class CatalogBrowser {
     }
 
     private void showSourceSelectionDialog(CatalogData.Entry entry, int season, int episode) {
-        final String[] providers = entry.isMovie()
-                ? new String[] { "CineHax", "SoloLatino", "Cuevana", "CineCalidad", "Pelispedia" }
-                : new String[] { "CineHax", "SoloLatino", "Cuevana", "Seriesflix", "Pelispedia", "LatAnime",
-                        "TioAnime" };
+        final String playTitle = (season > 0 && episode > 0)
+                ? entry.title + " · T" + season + " E" + episode
+                : entry.title;
 
-        String[] display = new String[providers.length + 1];
-        for (int i = 0; i < providers.length; i++) {
-            String p = providers[i];
-            if ("CineHax".equals(p))
-                display[i] = "🌟 CineHax (Vimeos Full HD 1080p)";
-            else if ("SoloLatino".equals(p))
-                display[i] = "🌐 SoloLatino (Multi-calidad / Audio Latino)";
-            else if ("Cuevana".equals(p))
-                display[i] = "🌐 Cuevana (Servidores rápidos)";
-            else if ("CineCalidad".equals(p))
-                display[i] = "🌐 CineCalidad (Estrenos en HD)";
-            else if ("Pelispedia".equals(p))
-                display[i] = "🌐 Pelispedia";
-            else if ("Seriesflix".equals(p))
-                display[i] = "🌐 Seriesflix";
-            else if ("LatAnime".equals(p) || "TioAnime".equals(p))
-                display[i] = "⛩️ " + p + " (Anime HD)";
-            else
-                display[i] = "🌐 " + p;
-        }
-        display[providers.length] = "📺 Abrir con Reproductor Externo (VLC / JustPlayer)";
+        final android.app.Dialog dialog = new android.app.Dialog(activity);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
 
-        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(activity);
-        b.setTitle("🌐 Seleccionar Servidor / Fuente");
-        b.setItems(display, (dialog, which) -> {
-            dialog.dismiss();
-            if (which < providers.length) {
-                String chosenProv = providers[which];
-                Toast.makeText(activity, "Conectando con " + chosenProv + "...", Toast.LENGTH_SHORT).show();
-                host.playWithProvider(entry, season, episode, entry.title, chosenProv);
-            } else {
-                host.playExternal(entry, season, episode, entry.title);
+        LinearLayout root = new LinearLayout(activity);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(24), dp(20), dp(24), dp(20));
+        root.setBackground(pillBg(Color.rgb(18, 22, 32), Color.rgb(48, 58, 86), 18));
+
+        // Cabecera del diálogo modal estilo Vyse TV
+        TextView titleTv = new TextView(activity);
+        titleTv.setText("⚡ FUENTES Y SERVIDORES DISPONIBLES");
+        titleTv.setTextSize(17);
+        titleTv.setTypeface(null, Typeface.BOLD);
+        titleTv.setTextColor(Color.WHITE);
+        root.addView(titleTv);
+
+        TextView subTv = new TextView(activity);
+        subTv.setText(playTitle + "  ·  Seleccioná el servidor o calidad preferida");
+        subTv.setTextSize(13);
+        subTv.setTextColor(Color.rgb(160, 178, 208));
+        subTv.setPadding(0, dp(4), 0, dp(14));
+        root.addView(subTv);
+
+        android.widget.ScrollView sv = new android.widget.ScrollView(activity);
+        sv.setVerticalScrollBarEnabled(true);
+        LinearLayout list = new LinearLayout(activity);
+        list.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(list);
+        root.addView(sv, new LinearLayout.LayoutParams(dp(440), dp(320)));
+
+        class SourceOption {
+            final String provider;
+            final String name;
+            final String quality;
+            final int qualityColor;
+            final String audio;
+            final int audioColor;
+            final String desc;
+
+            SourceOption(String provider, String name, String quality, int qualityColor, String audio, int audioColor, String desc) {
+                this.provider = provider;
+                this.name = name;
+                this.quality = quality;
+                this.qualityColor = qualityColor;
+                this.audio = audio;
+                this.audioColor = audioColor;
+                this.desc = desc;
             }
+        }
+
+        List<SourceOption> sources = new ArrayList<>();
+        if (entry.isMovie()) {
+            sources.add(new SourceOption("CineHax", "CineHax Ultra", "1080p FHD", Color.rgb(74, 222, 128), "LATINO", Color.rgb(56, 189, 248), "Servidores Vimeos de alta velocidad sin cortes"));
+            sources.add(new SourceOption("SoloLatino", "SoloLatino HD", "1080p", Color.rgb(74, 222, 128), "LATINO DUAL", Color.rgb(250, 204, 21), "Multi-servidor en audio latino nativo"));
+            sources.add(new SourceOption("Cuevana", "Cuevana Direct", "720p HD", Color.rgb(147, 197, 253), "LATINO / SUB", Color.rgb(167, 139, 250), "Streams rápidos y estables"));
+            sources.add(new SourceOption("CineCalidad", "CineCalidad", "1080p", Color.rgb(74, 222, 128), "ESPAÑOL", Color.rgb(244, 114, 182), "Estrenos y versiones optimizadas"));
+            sources.add(new SourceOption("Pelispedia", "Pelispedia Web", "720p", Color.rgb(147, 197, 253), "MULTI-AUDIO", Color.rgb(251, 146, 60), "Servidores alternativos de respaldo"));
+        } else {
+            sources.add(new SourceOption("CineHax", "CineHax Series", "1080p FHD", Color.rgb(74, 222, 128), "LATINO", Color.rgb(56, 189, 248), "Temporadas completas en Full HD"));
+            sources.add(new SourceOption("SoloLatino", "SoloLatino Series", "1080p", Color.rgb(74, 222, 128), "LATINO DUAL", Color.rgb(250, 204, 21), "Capítulos en español latino"));
+            sources.add(new SourceOption("Cuevana", "Cuevana Series", "720p HD", Color.rgb(147, 197, 253), "LATINO / SUB", Color.rgb(167, 139, 250), "Emisiones al día y finalizadas"));
+            sources.add(new SourceOption("Seriesflix", "Seriesflix", "720p", Color.rgb(147, 197, 253), "ESPAÑOL", Color.rgb(244, 114, 182), "Catálogo de series y miniseries"));
+            sources.add(new SourceOption("LatAnime", "LatAnime HD", "1080p FHD", Color.rgb(74, 222, 128), "JAP / LATINO", Color.rgb(250, 204, 21), "Especializado en anime y subtítulos fieles"));
+            sources.add(new SourceOption("TioAnime", "TioAnime", "720p HD", Color.rgb(147, 197, 253), "SUBTITULADO", Color.rgb(167, 139, 250), "Emisiones simultáneas desde Japón"));
+            sources.add(new SourceOption("Pelispedia", "Pelispedia", "720p", Color.rgb(147, 197, 253), "MULTI-AUDIO", Color.rgb(251, 146, 60), "Respaldo multicanal"));
+        }
+
+        for (int i = 0; i < sources.size(); i++) {
+            final SourceOption opt = sources.get(i);
+            LinearLayout row = new LinearLayout(activity);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setFocusable(true);
+            row.setClickable(true);
+            row.setPadding(dp(14), dp(10), dp(14), dp(10));
+            row.setBackground(pillBg(Color.rgb(26, 32, 48), Color.rgb(46, 56, 82), 12));
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(-1, -2);
+            rLp.setMargins(0, 0, 0, dp(8));
+            row.setLayoutParams(rLp);
+
+            LinearLayout topRow = new LinearLayout(activity);
+            topRow.setOrientation(LinearLayout.HORIZONTAL);
+            topRow.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(topRow);
+
+            TextView provName = new TextView(activity);
+            provName.setText(opt.name);
+            provName.setTextSize(14);
+            provName.setTextColor(Color.WHITE);
+            provName.setTypeface(null, Typeface.BOLD);
+            topRow.addView(provName, new LinearLayout.LayoutParams(0, -2, 1));
+
+            TextView qBadge = new TextView(activity);
+            qBadge.setText(" " + opt.quality + " ");
+            qBadge.setTextSize(10);
+            qBadge.setTypeface(null, Typeface.BOLD);
+            qBadge.setTextColor(Color.BLACK);
+            qBadge.setBackground(pillBg(opt.qualityColor, 0, 4));
+            topRow.addView(qBadge);
+
+            TextView aBadge = new TextView(activity);
+            aBadge.setText(" " + opt.audio + " ");
+            aBadge.setTextSize(10);
+            aBadge.setTypeface(null, Typeface.BOLD);
+            aBadge.setTextColor(Color.BLACK);
+            aBadge.setBackground(pillBg(opt.audioColor, 0, 4));
+            LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(-2, -2);
+            aLp.setMargins(dp(6), 0, 0, 0);
+            topRow.addView(aBadge, aLp);
+
+            TextView descTv = new TextView(activity);
+            descTv.setText(opt.desc);
+            descTv.setTextSize(11);
+            descTv.setTextColor(Color.rgb(150, 165, 190));
+            descTv.setPadding(0, dp(4), 0, 0);
+            row.addView(descTv);
+
+            row.setOnClickListener(v -> {
+                dialog.dismiss();
+                Toast.makeText(activity, "Conectando con " + opt.name + "...", Toast.LENGTH_SHORT).show();
+                host.playWithProvider(entry, season, episode, playTitle, opt.provider);
+            });
+
+            row.setOnFocusChangeListener((v, f) -> {
+                row.setBackground(pillBg(
+                        f ? Color.rgb(42, 54, 86) : Color.rgb(26, 32, 48),
+                        f ? Color.WHITE : Color.rgb(46, 56, 82),
+                        12));
+                row.setScaleX(f ? 1.02f : 1.0f);
+                row.setScaleY(f ? 1.02f : 1.0f);
+            });
+
+            list.addView(row);
+            if (i == 0) row.requestFocus();
+        }
+
+        // Opción de Reproductor Externo
+        LinearLayout extRow = new LinearLayout(activity);
+        extRow.setOrientation(LinearLayout.HORIZONTAL);
+        extRow.setGravity(Gravity.CENTER_VERTICAL);
+        extRow.setFocusable(true);
+        extRow.setClickable(true);
+        extRow.setPadding(dp(14), dp(12), dp(14), dp(12));
+        extRow.setBackground(pillBg(Color.rgb(22, 38, 32), Color.rgb(44, 82, 64), 12));
+        LinearLayout.LayoutParams extLp = new LinearLayout.LayoutParams(-1, -2);
+        extLp.setMargins(0, dp(4), 0, dp(8));
+        extRow.setLayoutParams(extLp);
+
+        TextView extIcon = new TextView(activity);
+        extIcon.setText("📺 ");
+        extIcon.setTextSize(16);
+        extRow.addView(extIcon);
+
+        TextView extTitle = new TextView(activity);
+        extTitle.setText("Abrir con Reproductor Externo (VLC / JustPlayer / Nova)");
+        extTitle.setTextSize(13);
+        extTitle.setTextColor(Color.rgb(160, 240, 190));
+        extTitle.setTypeface(null, Typeface.BOLD);
+        extRow.addView(extTitle);
+
+        extRow.setOnClickListener(v -> {
+            dialog.dismiss();
+            host.playExternal(entry, season, episode, playTitle);
         });
-        b.setNegativeButton("Cancelar", null);
-        b.show();
+        extRow.setOnFocusChangeListener((v, f) -> {
+            extRow.setBackground(pillBg(
+                    f ? Color.rgb(32, 58, 48) : Color.rgb(22, 38, 32),
+                    f ? Color.WHITE : Color.rgb(44, 82, 64),
+                    12));
+            extRow.setScaleX(f ? 1.02f : 1.0f);
+            extRow.setScaleY(f ? 1.02f : 1.0f);
+        });
+        list.addView(extRow);
+
+        // Botón Cancelar al pie
+        Button cancelBtn = button(root, "Cerrar", dialog::dismiss, -1);
+        cancelBtn.setPadding(0, dp(8), 0, dp(8));
+
+        dialog.setContentView(root);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+        dialog.show();
     }
 
     private void loadSeasonEpisodesVisual(CatalogData.Entry entry, int seasonNum, LinearLayout rangeBar,
@@ -977,6 +1239,16 @@ public final class CatalogBrowser {
         });
     }
 
+    private void updateSeasonButtons(List<Button> buttons, int selectedIdx) {
+        for (int i = 0; i < buttons.size(); i++) {
+            Button b = buttons.get(i);
+            boolean isSel = (i == selectedIdx);
+            b.setBackground(pillBg(isSel ? violet : panel, isSel ? Color.WHITE : Color.rgb(70, 80, 113), 12));
+            b.setTextColor(isSel ? Color.WHITE : Color.rgb(200, 210, 230));
+            b.setTypeface(null, isSel ? Typeface.BOLD : Typeface.NORMAL);
+        }
+    }
+
     private void renderEpisodeSlice(CatalogData.Entry entry, int seasonNum,
             List<ZappCatalogEngine.EpisodeCard> slice, LinearLayout container) {
         container.removeAllViews();
@@ -986,25 +1258,26 @@ public final class CatalogBrowser {
     }
 
     private View createEpisodeCardView(CatalogData.Entry entry, int seasonNum, ZappCatalogEngine.EpisodeCard ep) {
-        LinearLayout rowCard = new LinearLayout(activity);
-        rowCard.setOrientation(LinearLayout.HORIZONTAL);
-        rowCard.setGravity(Gravity.CENTER_VERTICAL);
-        rowCard.setPadding(12, 10, 16, 10);
-        rowCard.setFocusable(true);
-        rowCard.setClickable(true);
-        rowCard.setBackground(pillBg(cardDark, Color.rgb(48, 58, 82), 14));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, 0, 0, 12);
-        rowCard.setLayoutParams(lp);
+        int cardW = dp(270);
+        int thumbH = dp(152);
 
-        // Miniatura 16:9 del capítulo (estilo Zapp TV EpisodeSelectTemplate)
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setFocusable(true);
+        card.setClickable(true);
+        card.setBackground(pillBg(cardDark, Color.rgb(48, 58, 82), 16));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cardW, -2);
+        lp.setMargins(0, 0, dp(16), dp(12));
+        card.setLayoutParams(lp);
+
+        // Miniatura 16:9 del capítulo con badges superpuestos (Estilo Vyse TV / Stremio)
         FrameLayout thumbBox = new FrameLayout(activity);
-        thumbBox.setBackground(pillBg(Color.rgb(32, 38, 56), Color.rgb(68, 78, 106), 10));
+        thumbBox.setBackground(pillBg(Color.rgb(24, 28, 42), Color.rgb(55, 65, 92), 14));
         thumbBox.setClipToOutline(true);
 
         TextView epNumFallback = new TextView(activity);
         epNumFallback.setText("CAP. " + ep.episode);
-        epNumFallback.setTextSize(13);
+        epNumFallback.setTextSize(14);
         epNumFallback.setTextColor(Color.rgb(185, 198, 222));
         epNumFallback.setTypeface(null, Typeface.BOLD);
         epNumFallback.setGravity(Gravity.CENTER);
@@ -1016,91 +1289,150 @@ public final class CatalogBrowser {
         String thumbUrl = (ep.thumbUrl != null && !ep.thumbUrl.isEmpty()) ? ep.thumbUrl : entry.poster;
         loadPoster(activity, thumbImg, thumbUrl);
 
-        // Icono ▶ superpuesto en esquina inferior derecha de la miniatura
-        TextView playBadge = new TextView(activity);
-        playBadge.setText(" ▶ ");
-        playBadge.setTextSize(11);
-        playBadge.setTextColor(Color.WHITE);
-        playBadge.setBackground(pillBg(Color.argb(200, 129, 107, 245), 0, 6));
-        FrameLayout.LayoutParams pbLp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
-        pbLp.setMargins(6, 6, 6, 6);
-        thumbBox.addView(playBadge, pbLp);
+        // Badge Número de episodio en esquina superior izquierda (ej: E1, E12)
+        TextView epBadge = new TextView(activity);
+        epBadge.setText(" E" + ep.episode + " ");
+        epBadge.setTextSize(11);
+        epBadge.setTypeface(null, Typeface.BOLD);
+        epBadge.setTextColor(Color.WHITE);
+        epBadge.setBackground(pillBg(Color.argb(210, 15, 20, 32), Color.rgb(75, 88, 120), 6));
+        FrameLayout.LayoutParams ebLp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+        ebLp.setMargins(dp(8), dp(8), 0, 0);
+        thumbBox.addView(epBadge, ebLp);
 
-        rowCard.addView(thumbBox, new LinearLayout.LayoutParams(172, 98));
+        // Badge Duración en esquina superior derecha
+        if (ep.runtime > 0) {
+            TextView durBadge = new TextView(activity);
+            durBadge.setText(" " + ep.runtime + "m ");
+            durBadge.setTextSize(11);
+            durBadge.setTextColor(Color.rgb(220, 230, 245));
+            durBadge.setBackground(pillBg(Color.argb(190, 20, 25, 40), 0, 6));
+            FrameLayout.LayoutParams dbLp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+            dbLp.setMargins(0, dp(8), dp(8), 0);
+            thumbBox.addView(durBadge, dbLp);
+        }
 
-        // Columna de texto del episodio
-        LinearLayout textCol = new LinearLayout(activity);
-        textCol.setOrientation(LinearLayout.VERTICAL);
-        textCol.setPadding(18, 2, 8, 2);
-        rowCard.addView(textCol, new LinearLayout.LayoutParams(0, -2, 1));
+        // Icono flotante Play ▶ centrado
+        TextView centerPlay = new TextView(activity);
+        centerPlay.setText(" ▶ ");
+        centerPlay.setTextSize(16);
+        centerPlay.setTextColor(Color.WHITE);
+        centerPlay.setGravity(Gravity.CENTER);
+        centerPlay.setBackground(pillBg(Color.argb(180, 129, 107, 245), 0, 20));
+        FrameLayout.LayoutParams cplp = new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER);
+        thumbBox.addView(centerPlay, cplp);
 
         String playLabel = entry.title + " · T" + seasonNum + " E" + ep.episode + " · " + ep.title;
         String epId = entry.title + " · T" + seasonNum + " E" + ep.episode;
         boolean isEpWatched = PlaybackEngine.isWatched(activity, epId) || PlaybackEngine.isWatched(activity, playLabel);
+        PlaybackEngine.PlaybackProgress progress = PlaybackEngine.getProgress(activity, epId);
+        int pct = progress != null ? progress.getPercentage() : 0;
+
+        // Si ya está visto: badge verde en esquina inferior izquierda
+        if (isEpWatched) {
+            TextView watchedBadge = new TextView(activity);
+            watchedBadge.setText(" ✓ Visto ");
+            watchedBadge.setTextSize(10);
+            watchedBadge.setTypeface(null, Typeface.BOLD);
+            watchedBadge.setTextColor(Color.rgb(18, 48, 28));
+            watchedBadge.setBackground(pillBg(Color.rgb(74, 222, 128), 0, 4));
+            FrameLayout.LayoutParams wbLp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+            wbLp.setMargins(dp(8), 0, 0, dp(8));
+            thumbBox.addView(watchedBadge, wbLp);
+        } else if (pct > 0) {
+            // Barra de progreso de reproducción en la base de la miniatura
+            FrameLayout progTrack = new FrameLayout(activity);
+            progTrack.setBackgroundColor(Color.argb(180, 20, 20, 25));
+            FrameLayout.LayoutParams trackLp = new FrameLayout.LayoutParams(-1, dp(4), Gravity.BOTTOM);
+            thumbBox.addView(progTrack, trackLp);
+
+            View progFill = new View(activity);
+            progFill.setBackgroundColor(Color.rgb(229, 9, 20)); // Rojo Netflix/Vyse
+            int fillW = Math.max(dp(4), (cardW * pct) / 100);
+            progTrack.addView(progFill, new FrameLayout.LayoutParams(fillW, -1));
+        }
+
+        card.addView(thumbBox, new LinearLayout.LayoutParams(-1, thumbH));
+
+        // Metadatos y texto debajo de la miniatura
+        LinearLayout infoBox = new LinearLayout(activity);
+        infoBox.setOrientation(LinearLayout.VERTICAL);
+        infoBox.setPadding(dp(12), dp(10), dp(12), dp(12));
+        card.addView(infoBox, new LinearLayout.LayoutParams(-1, -2));
 
         TextView epTitle = new TextView(activity);
-        epTitle.setText((isEpWatched ? "✓ " : "") + "T" + seasonNum + " · Cap. " + ep.episode + "  —  " + ep.title);
-        epTitle.setTextSize(16);
+        epTitle.setText(ep.episode + ". " + ep.title);
+        epTitle.setTextSize(14);
         epTitle.setTextColor(isEpWatched ? Color.rgb(120, 220, 160) : Color.WHITE);
         epTitle.setTypeface(null, Typeface.BOLD);
-        epTitle.setSingleLine(true);
+        epTitle.setMaxLines(2);
         epTitle.setEllipsize(TextUtils.TruncateAt.END);
-        textCol.addView(epTitle);
+        infoBox.addView(epTitle);
 
-        String subMeta = (isEpWatched ? "✓ VISTO  ·  " : "")
-                + (ep.runtime > 0 ? ep.runtime + " min" : "45 min")
-                + (ep.airDate != null && !ep.airDate.isEmpty() ? "  ·  Emisión: " + ep.airDate : "")
-                + "  ·  Audio Latino / Sub";
-        TextView epMeta = new TextView(activity);
-        epMeta.setText(subMeta);
-        epMeta.setTextSize(12);
-        epMeta.setTextColor(isEpWatched ? Color.rgb(100, 210, 140) : Color.rgb(245, 197, 66));
-        epMeta.setPadding(0, 2, 0, 4);
-        textCol.addView(epMeta);
+        String dateStr = (ep.airDate != null && !ep.airDate.isEmpty()) ? ep.airDate : "";
+        if (!dateStr.isEmpty() || ep.runtime > 0) {
+            TextView metaSub = new TextView(activity);
+            String sub = (!dateStr.isEmpty() ? dateStr : "") + (ep.runtime > 0 ? "  ·  " + ep.runtime + " min" : "");
+            metaSub.setText(sub);
+            metaSub.setTextSize(11);
+            metaSub.setTextColor(Color.rgb(160, 175, 200));
+            metaSub.setPadding(0, dp(3), 0, dp(3));
+            infoBox.addView(metaSub);
+        }
 
         String syn = (ep.overview != null && !ep.overview.isEmpty() && !"null".equalsIgnoreCase(ep.overview.trim()))
                 ? ep.overview.trim()
                 : ("Capítulo " + ep.episode + " de la temporada " + seasonNum + " de " + entry.title + ".");
         TextView epSyn = new TextView(activity);
         epSyn.setText(syn);
-        epSyn.setTextSize(13);
-        epSyn.setTextColor(Color.rgb(195, 205, 222));
+        epSyn.setTextSize(12);
+        epSyn.setTextColor(Color.rgb(170, 182, 202));
         epSyn.setMaxLines(2);
         epSyn.setEllipsize(TextUtils.TruncateAt.END);
-        textCol.addView(epSyn);
+        infoBox.addView(epSyn);
 
-        rowCard.setOnClickListener(v -> host.play(entry, seasonNum, ep.episode, playLabel));
+        // Fila de acciones al pie de la tarjeta: Botón Play y botón Descargar
+        LinearLayout actionsRow = new LinearLayout(activity);
+        actionsRow.setOrientation(LinearLayout.HORIZONTAL);
+        actionsRow.setGravity(Gravity.CENTER_VERTICAL);
+        actionsRow.setPadding(0, dp(8), 0, 0);
+        infoBox.addView(actionsRow, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView btnPlayText = new TextView(activity);
+        btnPlayText.setText("▶ Ver ahora");
+        btnPlayText.setTextSize(12);
+        btnPlayText.setTextColor(Color.rgb(200, 220, 255));
+        actionsRow.addView(btnPlayText, new LinearLayout.LayoutParams(0, -2, 1));
 
         Button epDlBtn = new Button(activity);
         epDlBtn.setText("⬇");
-        epDlBtn.setTextSize(14);
+        epDlBtn.setTextSize(12);
         epDlBtn.setTextColor(Color.WHITE);
         epDlBtn.setFocusable(true);
         epDlBtn.setContentDescription("Descargar capítulo");
-        GradientDrawable edBg = new GradientDrawable();
-        edBg.setColor(Color.rgb(36, 50, 78));
-        edBg.setCornerRadius(10);
-        edBg.setStroke(2, Color.rgb(65, 85, 130));
-        epDlBtn.setBackground(edBg);
+        epDlBtn.setBackground(pillBg(Color.rgb(36, 50, 78), Color.rgb(65, 85, 130), 8));
         epDlBtn.setOnClickListener(v -> host.download(entry, seasonNum, ep.episode, playLabel));
-        epDlBtn.setOnFocusChangeListener((v, f) -> {
-            GradientDrawable g = new GradientDrawable();
-            g.setColor(f ? Color.rgb(55, 75, 120) : Color.rgb(36, 50, 78));
-            g.setCornerRadius(10);
-            g.setStroke(f ? 3 : 2, f ? Color.WHITE : Color.rgb(65, 85, 130));
-            epDlBtn.setBackground(g);
-        });
-        LinearLayout.LayoutParams edLp = new LinearLayout.LayoutParams(dp(46), dp(46));
-        edLp.setMargins(dp(8), 0, dp(4), 0);
-        rowCard.addView(epDlBtn, edLp);
-        rowCard.setOnFocusChangeListener((v, focused) -> {
-            rowCard.setBackground(pillBg(
+        actionsRow.addView(epDlBtn, new LinearLayout.LayoutParams(dp(36), dp(36)));
+
+        card.setOnClickListener(v -> host.play(entry, seasonNum, ep.episode, playLabel));
+
+        card.setOnFocusChangeListener((v, focused) -> {
+            card.setBackground(pillBg(
                     focused ? Color.rgb(38, 48, 76) : cardDark,
                     focused ? Color.WHITE : Color.rgb(48, 58, 82),
-                    14));
-            rowCard.animate().scaleX(focused ? 1.02f : 1f).scaleY(focused ? 1.02f : 1f).setDuration(120).start();
+                    16));
+            if (focused) {
+                card.setScaleX(1.03f);
+                card.setScaleY(1.03f);
+                card.setElevation(dp(8));
+            } else {
+                card.setScaleX(1.0f);
+                card.setScaleY(1.0f);
+                card.setElevation(0);
+            }
         });
-        return rowCard;
+
+        return card;
     }
 
     private View createActorCard(ZappCatalogEngine.ActorItem actor, CatalogData.Entry fromEntry) {
