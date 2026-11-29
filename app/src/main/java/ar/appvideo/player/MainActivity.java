@@ -820,6 +820,7 @@ public class MainActivity extends Activity {
     private String playbackReturnPage = "home";
     private Button activeCatBtn = null;
     private Button liveTvFsBtn = null;
+    private Button liveTvTopFsBtn = null;
     private ScrollView liveTvCatScroll = null;
     private ScrollView liveTvChanScroll = null;
     private JSONArray channels = new JSONArray();
@@ -1115,8 +1116,66 @@ public class MainActivity extends Activity {
 
         final TextView chanHeading = text("🇦🇷  Argentina · Señales de Aire", 16, Color.WHITE);
         chanHeading.setTypeface(null, Typeface.BOLD);
-        chanHeading.setPadding(dp(4), 0, dp(4), dp(10));
+        chanHeading.setPadding(dp(4), 0, dp(4), dp(8));
         chanCol.addView(chanHeading);
+
+        // Botón destacado Pantalla Completa en la parte superior de la columna de canales (anti-dummies)
+        Button topFsBtn = new Button(this);
+        topFsBtn.setText("⛶  VER EN PANTALLA COMPLETA  (OK)");
+        topFsBtn.setTextColor(Color.WHITE);
+        topFsBtn.setTextSize(13);
+        topFsBtn.setTypeface(null, Typeface.BOLD);
+        topFsBtn.setAllCaps(false);
+        topFsBtn.setFocusable(true);
+        topFsBtn.setPadding(dp(14), dp(8), dp(14), dp(8));
+        GradientDrawable tfsBg = new GradientDrawable();
+        tfsBg.setColor(Color.rgb(120, 80, 230));
+        tfsBg.setCornerRadius(dp(10));
+        tfsBg.setStroke(dp(2), Color.rgb(245, 197, 66));
+        topFsBtn.setBackground(tfsBg);
+        LinearLayout.LayoutParams tfsLp = new LinearLayout.LayoutParams(-1, dp(46));
+        tfsLp.setMargins(0, 0, 0, dp(10));
+        chanCol.addView(topFsBtn, tfsLp);
+        topFsBtn.setOnClickListener(v -> enterLiveTvFullscreen());
+        topFsBtn.setOnFocusChangeListener((v, f) -> {
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(f ? Color.rgb(255, 160, 0) : Color.rgb(120, 80, 230));
+            g.setCornerRadius(dp(10));
+            g.setStroke(dp(f ? 3 : 2), f ? Color.WHITE : Color.rgb(245, 197, 66));
+            topFsBtn.setBackground(g);
+            topFsBtn.setTextColor(f ? Color.BLACK : Color.WHITE);
+            topFsBtn.animate().scaleX(f ? 1.03f : 1f).scaleY(f ? 1.03f : 1f).setDuration(120).start();
+        });
+        topFsBtn.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    if (liveTvChannelsContainer != null && liveTvChannelsContainer.getChildCount() > 0) {
+                        for (int ci = 0; ci < liveTvChannelsContainer.getChildCount(); ci++) {
+                            View cv = liveTvChannelsContainer.getChildAt(ci);
+                            if (cv.getTag() != null && activeTvChannel != null
+                                    && activeTvChannel.id.equals(((LiveTvEngine.LiveChannel) cv.getTag()).id)) {
+                                cv.requestFocus();
+                                return true;
+                            }
+                        }
+                        liveTvChannelsContainer.getChildAt(0).requestFocus();
+                        return true;
+                    }
+                } else if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                    if (activeCatBtn != null) {
+                        activeCatBtn.requestFocus();
+                        return true;
+                    }
+                } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    if (liveTvFsBtn != null) {
+                        liveTvFsBtn.requestFocus();
+                        return true;
+                    }
+                }
+            }
+            return false;
+        });
+        liveTvTopFsBtn = topFsBtn;
 
         ScrollView chanScroll = new ScrollView(this);
         chanScroll.setVerticalScrollBarEnabled(false);
@@ -1231,25 +1290,38 @@ public class MainActivity extends Activity {
         infoBox.addView(actRow);
 
         Button fsBtn = new Button(this);
-        fsBtn.setText("⛶  Pantalla Completa");
+        fsBtn.setText("⛶  VER EN PANTALLA COMPLETA");
         fsBtn.setTextColor(Color.WHITE);
-        fsBtn.setTextSize(13);
+        fsBtn.setTextSize(14);
         fsBtn.setTypeface(null, Typeface.BOLD);
         fsBtn.setAllCaps(false);
         fsBtn.setFocusable(true);
-        fsBtn.setPadding(dp(16), dp(6), dp(16), dp(6));
+        fsBtn.setPadding(dp(18), dp(8), dp(18), dp(8));
         GradientDrawable fsBg = new GradientDrawable();
         fsBg.setColor(Color.rgb(129, 107, 245));
-        fsBg.setCornerRadius(dp(8));
+        fsBg.setCornerRadius(dp(10));
+        fsBg.setStroke(dp(2), Color.rgb(245, 197, 66));
         fsBtn.setBackground(fsBg);
-        LinearLayout.LayoutParams fsLp = new LinearLayout.LayoutParams(-2, dp(42));
+        LinearLayout.LayoutParams fsLp = new LinearLayout.LayoutParams(-2, dp(46));
         fsLp.setMargins(0, 0, dp(10), 0);
         actRow.addView(fsBtn, fsLp);
         fsBtn.setOnClickListener(v -> enterLiveTvFullscreen());
+        fsBtn.setOnFocusChangeListener((v, f) -> {
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(f ? Color.rgb(255, 160, 0) : Color.rgb(129, 107, 245));
+            g.setCornerRadius(dp(10));
+            g.setStroke(dp(f ? 3 : 2), f ? Color.WHITE : Color.rgb(245, 197, 66));
+            fsBtn.setBackground(g);
+            fsBtn.setTextColor(f ? Color.BLACK : Color.WHITE);
+            fsBtn.animate().scaleX(f ? 1.05f : 1f).scaleY(f ? 1.05f : 1f).setDuration(120).start();
+        });
         liveTvFsBtn = fsBtn;
         fsBtn.setOnKeyListener((v, keyCode, event) -> {
             if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                if (liveTvChannelsContainer != null && liveTvChannelsContainer.getChildCount() > 0) {
+                if (liveTvTopFsBtn != null) {
+                    liveTvTopFsBtn.requestFocus();
+                    return true;
+                } else if (liveTvChannelsContainer != null && liveTvChannelsContainer.getChildCount() > 0) {
                     for (int ci = 0; ci < liveTvChannelsContainer.getChildCount(); ci++) {
                         View cv = liveTvChannelsContainer.getChildAt(ci);
                         if (cv.getTag() != null && activeTvChannel != null
@@ -1448,6 +1520,56 @@ public class MainActivity extends Activity {
         }
         tuneLiveChannel(activeTvChannel);
 
+        if (catId != null && catId.startsWith("iptv_")) {
+            final String listUrl;
+            final String listTitle;
+            if ("iptv_dazn_laliga".equals(catId)) {
+                listUrl = "http://31.43.191.125:8080/get.php?username=vip5011768122994&password=95f89d016cbe&type=m3u_plus";
+                listTitle = "🥇 España VIP & DAZN (13.830 Canales)";
+            } else if ("iptv_elmatematico".equals(catId)) {
+                listUrl = "http://elmatematicoeseljotodejc.neospaxy.top:8080/get.php?username=7741782596139&password=10b6962e94db&type=m3u_plus";
+                listTitle = "🥈 El Matemático Deportes (9.807 Canales)";
+            } else if ("iptv_mamadas".equals(catId)) {
+                listUrl = "http://dejatedemamadas.neospaxy.top:8080/get.php?username=2071731269309618&password=53fe1f9c7510&type=m3u_plus";
+                listTitle = "🥉 Dejate de Mamadas (9.876 Canales)";
+            } else if ("iptv_superxlatino".equals(catId)) {
+                listUrl = "http://superxlatino.com:8880/get.php?username=IptvLobito&password=wfvsRxSPThXr&type=m3u_plus";
+                listTitle = "⚽ SuperX Latino & Conmebol (2.209 Canales)";
+            } else if ("iptv_birdkick".equals(catId)) {
+                listUrl = "http://birdkick.xyz:83/get.php?username=Cathyscare53&password=0791425368&type=m3u_plus&output=mpegts";
+                listTitle = "🥊 BirdKick Deportes & PPV (6.034 Canales)";
+            } else {
+                listUrl = "";
+                listTitle = "";
+            }
+
+            if (!listUrl.isEmpty()) {
+                Button expBtn = new Button(this);
+                expBtn.setText("🌐  Explorar catálogo completo de esta lista...");
+                expBtn.setTextColor(Color.WHITE);
+                expBtn.setTextSize(12);
+                expBtn.setTypeface(null, Typeface.BOLD);
+                expBtn.setAllCaps(false);
+                expBtn.setFocusable(true);
+                GradientDrawable eb = new GradientDrawable();
+                eb.setColor(Color.rgb(36, 50, 80));
+                eb.setCornerRadius(dp(8));
+                eb.setStroke(dp(1), Color.rgb(70, 110, 170));
+                expBtn.setBackground(eb);
+                LinearLayout.LayoutParams ebp = new LinearLayout.LayoutParams(-1, dp(40));
+                ebp.setMargins(0, 0, 0, dp(10));
+                expBtn.setOnClickListener(v -> showM3uList(listTitle, listUrl, true));
+                expBtn.setOnFocusChangeListener((v, f) -> {
+                    GradientDrawable g = new GradientDrawable();
+                    g.setColor(f ? Color.rgb(60, 90, 140) : Color.rgb(36, 50, 80));
+                    g.setCornerRadius(dp(8));
+                    g.setStroke(dp(f ? 2 : 1), f ? Color.WHITE : Color.rgb(70, 110, 170));
+                    expBtn.setBackground(g);
+                });
+                liveTvChannelsContainer.addView(expBtn, ebp);
+            }
+        }
+
         for (LiveTvEngine.LiveChannel ch : channels) {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.HORIZONTAL);
@@ -1501,11 +1623,17 @@ public class MainActivity extends Activity {
             title.setEllipsize(android.text.TextUtils.TruncateAt.END);
             info.addView(title);
 
-            TextView epg = text(ch.epgTitle, 11, Color.rgb(245, 197, 66));
+            TextView epg = text(ch.epgTitle, 11, Color.rgb(200, 215, 235));
             epg.setSingleLine(true);
             epg.setEllipsize(android.text.TextUtils.TruncateAt.END);
             epg.setPadding(0, dp(2), 0, 0);
             info.addView(epg);
+
+            TextView fsBadge = text("⛶ Presioná OK para Pantalla Completa", 11, Color.rgb(255, 205, 50));
+            fsBadge.setTypeface(null, Typeface.BOLD);
+            fsBadge.setPadding(0, dp(2), 0, 0);
+            fsBadge.setVisibility(isCur ? android.view.View.VISIBLE : android.view.View.GONE);
+            info.addView(fsBadge);
 
             card.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
 
@@ -1541,6 +1669,7 @@ public class MainActivity extends Activity {
                 g.setStroke(dp(f ? 2 : 1), f ? Color.WHITE : (cur ? Color.rgb(245, 197, 66) : Color.rgb(38, 44, 60)));
                 card.setBackground(g);
                 card.animate().scaleX(f ? 1.02f : 1f).scaleY(f ? 1.02f : 1f).setDuration(120).start();
+                fsBadge.setVisibility(f || cur ? android.view.View.VISIBLE : android.view.View.GONE);
                 if (f) {
                     tuneLiveChannel(ch);
                     if (liveTvChanScroll != null) {
@@ -1551,9 +1680,24 @@ public class MainActivity extends Activity {
             card.setOnKeyListener((v, keyCode, event) -> {
                 if (event.getAction() == KeyEvent.ACTION_DOWN) {
                     if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                        if (activeCatBtn != null) {
+                        // Anti-dummies: al hacer para la izquierda desde la lista de canales
+                        // resalta de inmediato la opción de Pantalla Completa
+                        if (liveTvTopFsBtn != null) {
+                            liveTvTopFsBtn.requestFocus();
+                            return true;
+                        } else if (liveTvFsBtn != null) {
+                            liveTvFsBtn.requestFocus();
+                            return true;
+                        } else if (activeCatBtn != null) {
                             activeCatBtn.requestFocus();
                             return true;
+                        }
+                    } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                        if (liveTvChannelsContainer != null && liveTvChannelsContainer.indexOfChild(card) == 0) {
+                            if (liveTvTopFsBtn != null) {
+                                liveTvTopFsBtn.requestFocus();
+                                return true;
+                            }
                         }
                     } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
                         if (liveTvFsBtn != null) {
@@ -6151,8 +6295,12 @@ public class MainActivity extends Activity {
             });
 
             card.setOnClickListener(v -> {
-                if (ev.streamUrl != null && ev.streamUrl.startsWith("http")) {
-                    playMovie(ev.title, ev.streamUrl, "Deportes", null);
+                if (ev.streamUrl != null && !ev.streamUrl.isEmpty()) {
+                    String sUrl = ev.streamUrl;
+                    if (!sUrl.startsWith("http")) {
+                        sUrl = "https://futbol-libre.app" + (sUrl.startsWith("/") ? "" : "/") + sUrl;
+                    }
+                    playMovie(ev.title, sUrl, "Deportes · " + ev.title, null);
                 } else {
                     showM3uList("TDTChannels TV", "https://www.tdtchannels.com/lists/tv.m3u8", true);
                 }
@@ -10314,6 +10462,14 @@ public class MainActivity extends Activity {
         builder.setLoadControl(loadControl);
         builder.setAudioAttributes(audioAttrs, true);
 
+        boolean isLiveStream = "live_tv".equals(playbackReturnPage) || "live_tv_fullscreen".equals(playbackReturnPage)
+                || (origin != null && (origin.startsWith("TV") || origin.contains("Deportes") || origin.contains("Live") || origin.contains("Señales TV")));
+        if (isLiveStream) {
+            view.setUseController(false);
+        } else {
+            view.setUseController(true);
+        }
+
         java.util.Map<String, String> safeHeaders = new java.util.HashMap<>();
         String userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
         if (headers != null) {
@@ -10325,15 +10481,30 @@ public class MainActivity extends Activity {
                 }
             }
         }
-        if (url != null && (url.contains("tvf90.com") || url.contains("ftlly.com"))) {
-            safeHeaders.put("Referer", "https://tvf90.com/");
-            safeHeaders.put("Origin", "https://tvf90.com");
-        } else if (url != null && (url.contains("flow.com.ar") || url.contains("flow.com.py") || url.contains("cvatt.com"))) {
-            safeHeaders.put("x-flow-origin", "Android");
-            safeHeaders.put("Referer", "https://portal.app.flow.com.ar/");
-        } else if (url != null && (url.contains("fctv") || url.contains("garden") || url.contains("ppv"))) {
-            safeHeaders.put("Referer", "https://fctv33hd.garden/");
-            safeHeaders.put("Origin", "https://fctv33hd.garden");
+        if (url != null) {
+            if (url.contains("mdstrm.com")) {
+                safeHeaders.put("Referer", "https://mitelefe.com/");
+                safeHeaders.put("Origin", "https://mitelefe.com");
+            } else if (url.contains("eltrecetv")) {
+                safeHeaders.put("Referer", "https://www.eltrecetv.com.ar/");
+                safeHeaders.put("Origin", "https://www.eltrecetv.com.ar");
+            } else if (url.contains("vodgc.net") || url.contains("tn.com.ar") || url.contains("tyc24")) {
+                safeHeaders.put("Referer", "https://tn.com.ar/");
+                safeHeaders.put("Origin", "https://tn.com.ar");
+            } else if (url.contains("qaotic.net") || url.contains("americatv")) {
+                safeHeaders.put("Referer", "https://www.americatv.com.ar/");
+                safeHeaders.put("Origin", "https://www.americatv.com.ar");
+            } else if (url.contains("tvf90.com") || url.contains("ftlly.com") || url.contains("tv-90.com") || url.contains("futbollibre")) {
+                safeHeaders.put("Referer", "https://tvf90.com/");
+                safeHeaders.put("Origin", "https://tvf90.com");
+            } else if (url.contains("flow.com.ar") || url.contains("flow.com.py") || url.contains("cvatt.com")) {
+                safeHeaders.put("x-flow-origin", "Android");
+                safeHeaders.put("Referer", "https://portal.app.flow.com.ar/");
+                safeHeaders.put("User-Agent", "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.162 Mobile Safari/537.36");
+            } else if (url.contains("fctv") || url.contains("garden") || url.contains("ppv")) {
+                safeHeaders.put("Referer", "https://fctv33hd.garden/");
+                safeHeaders.put("Origin", "https://fctv33hd.garden");
+            }
         }
         androidx.media3.datasource.DefaultHttpDataSource.Factory http = new androidx.media3.datasource.DefaultHttpDataSource.Factory()
                 .setUserAgent(userAgent)
@@ -10359,10 +10530,15 @@ public class MainActivity extends Activity {
             try {
                 android.view.View exoSettings = view.findViewById(androidx.media3.ui.R.id.exo_settings);
                 if (exoSettings != null) {
-                    exoSettings.setOnClickListener(v -> {
-                        scheduleOsdHide(5000);
-                        showTracksDialog();
-                    });
+                    if (isLiveStream) {
+                        exoSettings.setVisibility(android.view.View.GONE);
+                        exoSettings.setFocusable(false);
+                    } else {
+                        exoSettings.setOnClickListener(v -> {
+                            scheduleOsdHide(5000);
+                            showTracksDialog();
+                        });
+                    }
                 }
             } catch (Exception ignored) {}
         });
@@ -10902,18 +11078,25 @@ public class MainActivity extends Activity {
         }
         if (page.equals("playing") && externalPlayer != null) {
             int key = event.getKeyCode();
-            if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                // Modo Zapping en vivo como un televisor real (Arriba / Abajo o Channel +/-)
-                if ("live_tv".equals(playbackReturnPage) || "live_tv_fullscreen".equals(playbackReturnPage)
-                        || (playingChannel != null && (playingChannel.startsWith("TV") || playingChannel.contains("Deportes") || playingChannel.contains("Live")))) {
+
+            // Modo Zapping en vivo como un televisor real (Arriba / Abajo o Channel +/-)
+            // Se intercepta tanto ACTION_DOWN como ACTION_UP incondicionalmente para evitar que
+            // ningún control interno (como el engranaje de opciones) capture el foco
+            boolean isLiveZapping = "live_tv".equals(playbackReturnPage) || "live_tv_fullscreen".equals(playbackReturnPage)
+                    || (playingChannel != null && (playingChannel.startsWith("TV") || playingChannel.contains("Deportes") || playingChannel.contains("Live")));
+            if (isLiveZapping && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_CHANNEL_UP
+                    || key == KeyEvent.KEYCODE_DPAD_DOWN || key == KeyEvent.KEYCODE_CHANNEL_DOWN)) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
                     if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_CHANNEL_UP) {
                         zapLiveChannel(-1);
-                        return true;
-                    } else if (key == KeyEvent.KEYCODE_DPAD_DOWN || key == KeyEvent.KEYCODE_CHANNEL_DOWN) {
+                    } else {
                         zapLiveChannel(1);
-                        return true;
                     }
                 }
+                return true;
+            }
+
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
 
                 if (key == KeyEvent.KEYCODE_DPAD_RIGHT || key == KeyEvent.KEYCODE_DPAD_LEFT) {
                     scheduleOsdHide(4000);

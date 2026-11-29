@@ -1,7 +1,7 @@
 {
-  "versionCode": 62,
-  "versionName": "0.60.0",
-  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.60.0.apk",
-  "changelog": "• Cache de carátulas en disco de 2 niveles y 12 hilos concurrentes (carga instantánea en TV real)\n• Año de estreno junto a la calificación en todas las tarjetas y detalles\n• Corrección de encuadre en banners Destacados (sin cortes de cabeza)\n• TV en Vivo: Zapping directo con Flecha Arriba/Abajo del control, banner OSD y acceso a pantalla completa sin errores\n• Preservación de posición y categoría al salir de sinopsis o pantalla completa\n• Catálogo de Conciertos restaurado con recitales completos verificados\n• Series Turcas: Eliminación de falsos positivos y paginación ilimitada TMDB\n• Descargador: Soporte para 'El cuento de la criada' (The Handmaid's Tale) y redirecciones HLS\n• Nueva función 'Categoría incorrecta' para reportar contenidos desubicados",
+  "versionCode": 63,
+  "versionName": "0.61.0",
+  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.61.0.apk",
+  "changelog": "• TV en Vivo anti-dummies: Botón y atajo hacia la izquierda para Pantalla Completa inmediato\n• Solución total al error HTTP 403 (Acceso denegado) en pantalla completa con inyección de cabeceras\n• Eliminación del bloqueo del engranaje de opciones en pantalla completa al cambiar de canal (Zapping fluido arriba/abajo)\n• 5 listas IPTV verificadas integradas en las categorías de TV en vivo (España VIP, DAZN LaLiga, El Matemático, Dejate de Mamadas, SuperX y BirdKick)\n• Canales deportivos prémium verificados en vivo (DAZN LaLiga HD, Movistar+, DAZN F1, Copa del Rey)\n• Corrección de fuentes y enlaces en eventos deportivos en directo",
   "mandatory": false
 }

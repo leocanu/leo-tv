@@ -89,6 +89,11 @@ public final class LiveTvEngine {
         List<TvCategory> cats = new ArrayList<>();
         cats.add(new TvCategory("argentina", "🇦🇷 Argentina (Aire y Noticias)", "🇦🇷"));
         cats.add(new TvCategory("deportes", "⚽ Deportes en Directo", "⚽"));
+        cats.add(new TvCategory("iptv_dazn_laliga", "🥇 España VIP & DAZN (13.830 Ch)", "🥇"));
+        cats.add(new TvCategory("iptv_elmatematico", "🥈 El Matemático Deportes (9.807 Ch)", "🥈"));
+        cats.add(new TvCategory("iptv_mamadas", "🥉 Dejate de Mamadas (9.876 Ch)", "🥉"));
+        cats.add(new TvCategory("iptv_superxlatino", "⚽ SuperX Latino & Conmebol (2.209 Ch)", "⚽"));
+        cats.add(new TvCategory("iptv_birdkick", "🥊 BirdKick Deportes & PPV (6.034 Ch)", "🥊"));
         cats.add(new TvCategory("noticias", "📰 Noticias 24/7", "📰"));
         cats.add(new TvCategory("cine", "🎬 Cine y Series", "🎬"));
         cats.add(new TvCategory("favs", "⭐ Favoritos de TV", "⭐"));
@@ -206,6 +211,29 @@ public final class LiveTvEngine {
                     "https://i.imgur.com/xFgJawa.png",
                     "SD 540p", "Tradición y Música Argentina", "Folklore y Paisajes"));
         } else if ("deportes".equals(catId)) {
+            list.add(new LiveChannel("dep_daznlaliga", "DAZN LaLiga HD (España)", "deportes",
+                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/243",
+                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/243",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/DAZN_logo.svg/500px-DAZN_logo.svg.png",
+                    "HD 1080p", "LaLiga EA Sports · En Vivo", "Partidos y Transmisiones Exclusivas"));
+
+            list.add(new LiveChannel("dep_mlaliga", "Movistar+ LaLiga HD", "deportes",
+                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/252",
+                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/252",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Movistar_Plus%2B_2021.svg/500px-Movistar_Plus%2B_2021.svg.png",
+                    "HD 1080p", "LaLiga Santander & El Partidazo", "Estudio Estadio y Previa"));
+
+            list.add(new LiveChannel("dep_daznf1", "DAZN F1 HD (Fórmula 1)", "deportes",
+                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/56469",
+                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/56469",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/F1.svg/500px-F1.svg.png",
+                    "HD 1080p", "Fórmula 1 · GP y Entrenamientos", "Carreras en Directo y Rueda de Prensa"));
+
+            list.add(new LiveChannel("dep_copadelrey", "Movistar+ Copa del Rey", "deportes",
+                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/130169", "",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Movistar_Plus%2B_2021.svg/500px-Movistar_Plus%2B_2021.svg.png",
+                    "HD 1080p", "Copa del Rey & Eliminatorias", "Fútbol Español en Vivo"));
+
             list.add(new LiveChannel("dep_tyc", "TyC Sports HD", "deportes",
                     "https://live-04-11-tyc-app-web.vodgc.net/tyc24/index.m3u8",
                     "http://45.170.130.224:8000/play/a020/index.m3u8",
@@ -217,46 +245,31 @@ public final class LiveTvEngine {
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/ESPN_wordmark.svg/500px-ESPN_wordmark.svg.png",
                     "HD 1080p", "Liga Profesional de Fútbol AFA", "Partidos en Directo & Pasión"));
 
-            list.add(new LiveChannel("dep_foxsports", "Fox Sports Argentina HD", "deportes",
-                    "http://138.59.227.20:8000/play/a085/index.m3u8", "",
-                    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Fox_Sports_logo_2020.svg/500px-Fox_Sports_logo_2020.svg.png",
-                    "HD 1080p", "Fórmula 1 & Copa Libertadores", "La Tarde de Fox Sports"));
-
             list.add(new LiveChannel("dep_tntsports", "TNT Sports Argentina", "deportes",
                     "http://45.184.109.10/live/69393EAE6ADBC65A68F942022362A202/86.m3u8",
                     "http://205.235.6.29:8000/play/a0xa/index.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/TNT_Sports_2021_logo.svg/500px-TNT_Sports_2021_logo.svg.png",
                     "HD 1080p", "Liga Profesional & Todos Al Gol", "Fútbol en Directo"));
 
-            list.add(new LiveChannel("dep_clarosports", "Claro Sports HD", "deportes",
-                    "https://jmp2.uk/plu-6320d2755e54db000783fd87.m3u8", "",
-                    "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Claro_Sports_logo.svg/500px-Claro_Sports_logo.svg.png",
-                    "HD 1080p", "Juegos Olímpicos & Polideportivo", "Emisión Internacional"));
-
-            list.add(new LiveChannel("dep_winsports", "Win Sports HD", "deportes",
-                    "http://138.121.15.230:9002/WIN-SPORT/index.m3u8", "",
-                    "https://i.imgur.com/iyYLNRt.png",
-                    "HD 1080p", "Fútbol Profesional & Noticias", "Transmisión en Vivo"));
-
             list.add(new LiveChannel("dep_rmtv", "Real Madrid TV HD (Español)", "deportes",
                     "https://rmtv.akamaized.net/hls/live/2043153/rmtv-es-web/master.m3u8", "",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/Real_Madrid_CF.svg/600px-Real_Madrid_CF.svg.png",
                     "HD 1080p", "Hoy Jugamos · Actualidad del Club Blanco", "La Fábrica y Partidos Históricos"));
+
+            list.add(new LiveChannel("dep_clarosports", "Claro Sports HD", "deportes",
+                    "https://jmp2.uk/plu-6320d2755e54db000783fd87.m3u8", "",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Claro_Sports_logo.svg/500px-Claro_Sports_logo.svg.png",
+                    "HD 1080p", "Juegos Olímpicos & Polideportivo", "Emisión Internacional"));
 
             list.add(new LiveChannel("dep_deportv", "DeporTV Argentina", "deportes",
                     "http://158.172.155.130:8000/play/a09y/index.m3u8", "",
                     "https://i.imgur.com/iyYLNRt.png",
                     "HD 720p", "Deporte Inclusivo y Federal", "Torneos y Magazine"));
 
-            list.add(new LiveChannel("dep_foxcentral", "Fox Sports Central", "deportes",
-                    "http://181.78.106.127:5000/play/a009/index.m3u8", "",
-                    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Fox_Sports_logo_2020.svg/500px-Fox_Sports_logo_2020.svg.png",
-                    "HD 720p", "Cobertura y Magazine Deportivo", "Noticiero Continental"));
-
-            list.add(new LiveChannel("dep_marcatv", "Marca TV", "deportes",
-                    "http://200.7.219.221:8088/live/livetv/index.m3u8", "",
-                    "https://i.imgur.com/iyYLNRt.png",
-                    "HD 720p", "Información y Actualidad Deportiva", "Debates y Resúmenes"));
+            list.add(new LiveChannel("dep_redbull", "Red Bull TV Deportes", "deportes",
+                    "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8", "",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f5/Red_Bull_GmbH_logo.svg/500px-Red_Bull_GmbH_logo.svg.png",
+                    "HD 1080p", "Cliff Diving, F1, Rally & Downhill Extremo", "Deportes Extremos y Aventura"));
 
             list.add(new LiveChannel("dep_redbull", "Red Bull TV Deportes Extremos", "deportes",
                     "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8", "",
@@ -277,6 +290,106 @@ public final class LiveTvEngine {
                     "https://api.ppv.cx/api/live/events.m3u8", "https://api.ppv.st/api/live/events.m3u8",
                     "https://i.imgur.com/iyYLNRt.png",
                     "FHD 1080p", "Eventos Especiales y Boxeo/UFC", "Cartelera Estelar"));
+        } else if ("iptv_dazn_laliga".equals(catId)) {
+            list.add(new LiveChannel("vip_dazn1", "ES: (HD) DAZN LaLiga", "iptv_dazn_laliga",
+                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/243",
+                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/244",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/DAZN_logo.svg/500px-DAZN_logo.svg.png",
+                    "HD 1080p", "LaLiga EA Sports · Señal VIP", "Partidos en Directo de España"));
+
+            list.add(new LiveChannel("vip_dazn2", "ES: DAZN LaLiga 2", "iptv_dazn_laliga",
+                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/128942", "",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/DAZN_logo.svg/500px-DAZN_logo.svg.png",
+                    "HD 1080p", "LaLiga EA Sports · Canal 2", "Partidos en simultáneo"));
+
+            list.add(new LiveChannel("vip_mlaliga", "ES: (HD) Movistar+ LaLiga", "iptv_dazn_laliga",
+                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/252",
+                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/253",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Movistar_Plus%2B_2021.svg/500px-Movistar_Plus%2B_2021.svg.png",
+                    "HD 1080p", "El Partidazo & LaLiga Santander", "Transmisión Central"));
+
+            list.add(new LiveChannel("vip_daznf1", "ES: (HD) DAZN F1", "iptv_dazn_laliga",
+                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/56469",
+                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/97147",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/F1.svg/500px-F1.svg.png",
+                    "HD 1080p", "Fórmula 1 Oficial · Carreras y Clasificación", "Motor y Paddock"));
+
+            list.add(new LiveChannel("vip_copadelrey", "ES: Movistar+ Copa del Rey", "iptv_dazn_laliga",
+                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/130169", "",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Movistar_Plus%2B_2021.svg/500px-Movistar_Plus%2B_2021.svg.png",
+                    "HD 1080p", "Copa del Rey de España", "Fútbol Español"));
+
+            list.add(new LiveChannel("vip_bar", "ES: (FHD) M+ LaLiga TV BAR", "iptv_dazn_laliga",
+                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/283", "",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Movistar_Plus%2B_2021.svg/500px-Movistar_Plus%2B_2021.svg.png",
+                    "FHD 1080p", "Hostelería & Partidos Bar", "Fútbol Español"));
+        } else if ("iptv_elmatematico".equals(catId)) {
+            list.add(new LiveChannel("mat_daznlaliga", "ES: (HD) DAZN LaLiga", "iptv_elmatematico",
+                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/243",
+                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/244",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/DAZN_logo.svg/500px-DAZN_logo.svg.png",
+                    "HD 1080p", "LaLiga EA Sports · El Matemático", "Fútbol de Primera"));
+
+            list.add(new LiveChannel("mat_dazn2", "ES: DAZN LaLiga 2", "iptv_elmatematico",
+                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/128942", "",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/DAZN_logo.svg/500px-DAZN_logo.svg.png",
+                    "HD 1080p", "LaLiga EA Sports · Canal 2", "Partidos en simultáneo"));
+
+            list.add(new LiveChannel("mat_mlaliga", "ES: (HD) Movistar+ LaLiga", "iptv_elmatematico",
+                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/252",
+                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/253",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Movistar_Plus%2B_2021.svg/500px-Movistar_Plus%2B_2021.svg.png",
+                    "HD 1080p", "LaLiga Santander & Partidazo", "Fútbol Español"));
+
+            list.add(new LiveChannel("mat_daznf1", "ES: (HD) DAZN F1", "iptv_elmatematico",
+                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/56469", "",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/F1.svg/500px-F1.svg.png",
+                    "HD 1080p", "Fórmula 1 · Entrenamientos y Carrera", "F1 en Vivo"));
+        } else if ("iptv_superxlatino".equals(catId)) {
+            list.add(new LiveChannel("sxl_chilevision", "CL | Chilevisión HD", "iptv_superxlatino",
+                    "http://superxlatino.com:8880/IptvLobito/wfvsRxSPThXr/58287", "",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Chilevisi%C3%B3n_2018.svg/500px-Chilevisi%C3%B3n_2018.svg.png",
+                    "HD 1080p", "Chilevisión Noticias & Deportes", "Señal Chilena en Vivo"));
+
+            list.add(new LiveChannel("sxl_mega", "CL | MEGA HD", "iptv_superxlatino",
+                    "http://superxlatino.com:8880/IptvLobito/wfvsRxSPThXr/28244", "",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/8/83/Mega_2020.svg/500px-Mega_2020.svg.png",
+                    "HD 1080p", "Mega Noticias y Telenovelas", "Señal Abierta"));
+
+            list.add(new LiveChannel("sxl_fox1", "Fox Sports 1 (Chile)", "iptv_superxlatino",
+                    "http://superxlatino.com:8880/IptvLobito/wfvsRxSPThXr/120545", "",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Fox_Sports_logo_2020.svg/500px-Fox_Sports_logo_2020.svg.png",
+                    "HD 1080p", "Copa Libertadores y Sudamericana", "Fútbol Conmebol"));
+
+            list.add(new LiveChannel("sxl_fox2", "Fox Sports 2 (Chile)", "iptv_superxlatino",
+                    "http://superxlatino.com:8880/IptvLobito/wfvsRxSPThXr/120546", "",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Fox_Sports_logo_2020.svg/500px-Fox_Sports_logo_2020.svg.png",
+                    "HD 1080p", "Eventos y Torneos Conmebol", "Deportes en Vivo"));
+        } else if ("iptv_birdkick".equals(catId)) {
+            list.add(new LiveChannel("bk_sn360", "CA: SportsNet 360", "iptv_birdkick",
+                    "http://7liveshosting.store:2096/Cathyscare53/0791425368/815115", "",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/2/27/Sportsnet_logo.svg/500px-Sportsnet_logo.svg.png",
+                    "HD 1080p", "SportsNet Canadá · Deportes 24/7", "NHL, MLB y NBA"));
+
+            list.add(new LiveChannel("bk_snone", "CA: SportsNet One", "iptv_birdkick",
+                    "http://7liveshosting.store:2096/Cathyscare53/0791425368/815117", "",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/2/27/Sportsnet_logo.svg/500px-Sportsnet_logo.svg.png",
+                    "HD 1080p", "Deportes Internacionales", "Emisión en Vivo"));
+
+            list.add(new LiveChannel("bk_tsn1", "CA: TSN 1 HD", "iptv_birdkick",
+                    "http://7liveshosting.store:2096/Cathyscare53/0791425368/815122", "",
+                    "https://upload.wikimedia.org/wikipedia/commons/thumb/7/77/The_Sports_Network_Logo.svg/500px-The_Sports_Network_Logo.svg.png",
+                    "HD 1080p", "TSN Sports Network", "Hockey y Basketball"));
+        } else if ("iptv_mamadas".equals(catId)) {
+            list.add(new LiveChannel("mam_band", "BR: Band Sports", "iptv_mamadas",
+                    "http://dejatedemamadas.neospaxy.top:8080/2071731269309618/53fe1f9c7510/374", "",
+                    "https://i.imgur.com/iyYLNRt.png",
+                    "HD 720p", "Band Sports Brasil", "Fútbol Brasileño"));
+
+            list.add(new LiveChannel("mam_combate", "BR: Combate HD (UFC)", "iptv_mamadas",
+                    "http://dejatedemamadas.neospaxy.top:8080/2071731269309618/53fe1f9c7510/377", "",
+                    "https://i.imgur.com/iyYLNRt.png",
+                    "HD 1080p", "UFC y Artes Marciales Mixtas", "Combates en Vivo"));
         } else if ("noticias".equals(catId)) {
             list.add(new LiveChannel("not_tn", "TN (Todo Noticias 24H)", "noticias",
                     "https://live-01-01-tn.vodgc.net/TN_DAI_Beta/index.m3u8",
@@ -711,12 +824,41 @@ public final class LiveTvEngine {
                             if (embeds != null) {
                                 JSONArray eData = embeds.optJSONArray("data");
                                 if (eData != null && eData.length() > 0) {
-                                    JSONObject firstEmb = eData.optJSONObject(0);
-                                    if (firstEmb != null) {
-                                        JSONObject embAttr = firstEmb.optJSONObject("attributes");
-                                        if (embAttr != null) {
-                                            channelTitle = embAttr.optString("embed_name", countryName);
-                                            streamTarget = embAttr.optString("embed_iframe", "");
+                                    // Buscar preferentemente una fuente sin DRM (tvf90 / standard HLS)
+                                    for (int ej = 0; ej < eData.length(); ej++) {
+                                        JSONObject embObj = eData.optJSONObject(ej);
+                                        if (embObj == null) continue;
+                                        JSONObject embAttr = embObj.optJSONObject("attributes");
+                                        if (embAttr == null) continue;
+                                        String rawIframe = embAttr.optString("embed_iframe", "");
+                                        String candidateName = embAttr.optString("embed_name", countryName);
+                                        if (rawIframe.isEmpty()) continue;
+
+                                        // Decodificar r= si viene codificado en base64
+                                        String resolvedCandidate = rawIframe;
+                                        if (rawIframe.contains("r=")) {
+                                            try {
+                                                int rIdx = rawIframe.indexOf("r=");
+                                                String b64 = rawIframe.substring(rIdx + 2);
+                                                int amp = b64.indexOf('&');
+                                                if (amp > 0) b64 = b64.substring(0, amp);
+                                                byte[] dec = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                                                resolvedCandidate = new String(dec, "UTF-8").trim();
+                                            } catch (Exception ignored) {}
+                                        } else if (rawIframe.startsWith("/")) {
+                                            resolvedCandidate = "https://futbol-libre.app" + rawIframe;
+                                        }
+
+                                        if (streamTarget.isEmpty()) {
+                                            streamTarget = resolvedCandidate;
+                                            channelTitle = candidateName;
+                                        }
+
+                                        // Si encontramos una fuente limpia no DRM, la elegimos de inmediato
+                                        if (!resolvedCandidate.contains("/drm/") && !resolvedCandidate.contains("drm/")) {
+                                            streamTarget = resolvedCandidate;
+                                            channelTitle = candidateName;
+                                            break;
                                         }
                                     }
                                 }
@@ -772,7 +914,7 @@ public final class LiveTvEngine {
             } catch (Exception ignored) {}
         }
 
-        if (target.contains("tvf90.com")) {
+        if (target.contains("tvf90.com") || target.contains("futbollibre") || target.contains("tv-90.com")) {
             try {
                 String streamName = "";
                 Matcher mStream = Pattern.compile("stream=([a-zA-Z0-9_-]+)").matcher(target);
@@ -780,31 +922,39 @@ public final class LiveTvEngine {
                     streamName = mStream.group(1);
                 }
                 if (!streamName.isEmpty()) {
-                    String resolveUrl = "https://tvf90.com/5.php?stream=" + streamName;
-                    URL u = new URL(resolveUrl);
-                    HttpURLConnection conn = (HttpURLConnection) u.openConnection();
-                    conn.setConnectTimeout(8000);
-                    conn.setReadTimeout(8000);
-                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
-                    conn.setRequestProperty("Referer", "https://tvf90.com/1.php?stream=" + streamName);
-                    BufferedReader r = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
-                    StringBuilder sb = new StringBuilder();
-                    String line;
-                    while ((line = r.readLine()) != null) {
-                        sb.append(line);
-                    }
-                    r.close();
-                    conn.disconnect();
+                    String[] endpoints = new String[]{
+                            "https://tvf90.com/5.php?stream=" + streamName,
+                            "https://tvf90.com/1.php?stream=" + streamName,
+                            "https://tvf90.com/hd.php?stream=" + streamName
+                    };
+                    for (String resolveUrl : endpoints) {
+                        try {
+                            URL u = new URL(resolveUrl);
+                            HttpURLConnection conn = (HttpURLConnection) u.openConnection();
+                            conn.setConnectTimeout(6000);
+                            conn.setReadTimeout(6000);
+                            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+                            conn.setRequestProperty("Referer", "https://tvf90.com/1.php?stream=" + streamName);
+                            BufferedReader r = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                            StringBuilder sb = new StringBuilder();
+                            String line;
+                            while ((line = r.readLine()) != null) {
+                                sb.append(line);
+                            }
+                            r.close();
+                            conn.disconnect();
 
-                    Matcher mM3u8 = Pattern.compile("(https?://[^\\s\"'<>]+\\.m3u8[^\\s\"'<>]*)").matcher(sb.toString());
-                    if (mM3u8.find()) {
-                        String realM3u8 = mM3u8.group(1);
-                        if (outHeaders != null) {
-                            outHeaders.put("Referer", "https://tvf90.com/");
-                            outHeaders.put("Origin", "https://tvf90.com");
-                            outHeaders.put("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
-                        }
-                        return realM3u8;
+                            Matcher mM3u8 = Pattern.compile("(https?://[^\\s\"'<>]+\\.m3u8[^\\s\"'<>]*)").matcher(sb.toString());
+                            if (mM3u8.find()) {
+                                String realM3u8 = mM3u8.group(1);
+                                if (outHeaders != null) {
+                                    outHeaders.put("Referer", "https://tvf90.com/");
+                                    outHeaders.put("Origin", "https://tvf90.com");
+                                    outHeaders.put("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+                                }
+                                return realM3u8;
+                            }
+                        } catch (Exception ignored) {}
                     }
                 }
             } catch (Exception ex) {
@@ -812,14 +962,27 @@ public final class LiveTvEngine {
             }
         }
 
-        if (target.contains("flow.com.ar") || target.contains("flow.com.py") || target.contains("cvatt.com")) {
-            if (outHeaders != null) {
+        if (outHeaders != null) {
+            if (target.contains("mdstrm.com")) {
+                outHeaders.put("Referer", "https://mitelefe.com/");
+                outHeaders.put("Origin", "https://mitelefe.com");
+            } else if (target.contains("eltrecetv")) {
+                outHeaders.put("Referer", "https://www.eltrecetv.com.ar/");
+                outHeaders.put("Origin", "https://www.eltrecetv.com.ar");
+            } else if (target.contains("vodgc.net") || target.contains("tn.com.ar") || target.contains("tyc24")) {
+                outHeaders.put("Referer", "https://tn.com.ar/");
+                outHeaders.put("Origin", "https://tn.com.ar");
+            } else if (target.contains("qaotic.net") || target.contains("americatv")) {
+                outHeaders.put("Referer", "https://www.americatv.com.ar/");
+                outHeaders.put("Origin", "https://www.americatv.com.ar");
+            } else if (target.contains("tvf90.com") || target.contains("ftlly.com") || target.contains("tv-90.com") || target.contains("futbollibre")) {
+                outHeaders.put("Referer", "https://tvf90.com/");
+                outHeaders.put("Origin", "https://tvf90.com");
+            } else if (target.contains("flow.com.ar") || target.contains("flow.com.py") || target.contains("cvatt.com")) {
                 outHeaders.put("x-flow-origin", "Android");
                 outHeaders.put("Referer", "https://portal.app.flow.com.ar/");
                 outHeaders.put("User-Agent", "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.162 Mobile Safari/537.36");
-            }
-        } else if (target.contains("fctv") || target.contains("garden") || target.contains("ppv")) {
-            if (outHeaders != null) {
+            } else if (target.contains("fctv") || target.contains("garden") || target.contains("ppv")) {
                 outHeaders.put("Referer", "https://fctv33hd.garden/");
                 outHeaders.put("Origin", "https://fctv33hd.garden");
                 outHeaders.put("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
