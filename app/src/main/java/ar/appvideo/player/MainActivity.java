@@ -84,6 +84,20 @@ public class MainActivity extends Activity {
     private int currentPlayingSeason = 0;
     private int currentPlayingEpisode = 0;
     private TextView playerHudView = null;
+    private LinearLayout liveChannelOsdBox = null;
+    private TextView liveOsdNumText = null;
+    private TextView liveOsdNameText = null;
+    private TextView liveOsdQualityBadge = null;
+    private TextView liveOsdEpgTitle = null;
+    private TextView liveOsdEpgNext = null;
+    private ImageView liveOsdLogo = null;
+    private final Runnable hideLiveChannelOsdRunnable = () -> {
+        if (liveChannelOsdBox != null) {
+            liveChannelOsdBox.animate().alpha(0f).translationY(-dp(20)).setDuration(240).withEndAction(() -> {
+                if (liveChannelOsdBox != null) liveChannelOsdBox.setVisibility(android.view.View.GONE);
+            }).start();
+        }
+    };
     private LinearLayout playerOsdBar = null;
     private Button nextEpBannerBtn = null;
     private android.os.CountDownTimer autoNextCountDownTimer = null;
@@ -188,6 +202,44 @@ public class MainActivity extends Activity {
             playerHudView.setVisibility(android.view.View.VISIBLE);
             playerHudView.removeCallbacks(hideHudRunnable);
             playerHudView.postDelayed(hideHudRunnable, 2500);
+        });
+    }
+
+    private void showLiveChannelOsd(int channelNumber, int totalChannels, LiveTvEngine.LiveChannel ch) {
+        if (liveChannelOsdBox == null || ch == null) return;
+        runOnUiThread(() -> {
+            if (liveOsdNumText != null) {
+                liveOsdNumText.setText(String.format(java.util.Locale.ROOT, "%02d", channelNumber));
+            }
+            if (liveOsdNameText != null) {
+                liveOsdNameText.setText(ch.name);
+            }
+            if (liveOsdQualityBadge != null) {
+                String q = (ch.quality != null && !ch.quality.isEmpty()) ? ch.quality : "FHD";
+                liveOsdQualityBadge.setText(" " + q + " ");
+            }
+            if (liveOsdEpgTitle != null) {
+                String epg = (ch.epgTitle != null && !ch.epgTitle.isEmpty()) ? ch.epgTitle : "Transmisión en Vivo";
+                liveOsdEpgTitle.setText("🔴 " + epg);
+            }
+            if (liveOsdEpgNext != null) {
+                String nxt = (ch.epgNext != null && !ch.epgNext.isEmpty()) ? ch.epgNext : "Programación Continua";
+                liveOsdEpgNext.setText("Luego: " + nxt + "  ·  Canal " + channelNumber + " de " + totalChannels);
+            }
+            if (liveOsdLogo != null) {
+                if (ch.logoUrl != null && !ch.logoUrl.isEmpty()) {
+                    CatalogBrowser.loadPoster(this, liveOsdLogo, ch.logoUrl);
+                    liveOsdLogo.setVisibility(android.view.View.VISIBLE);
+                } else {
+                    liveOsdLogo.setVisibility(android.view.View.GONE);
+                }
+            }
+            mainHandler.removeCallbacks(hideLiveChannelOsdRunnable);
+            liveChannelOsdBox.setVisibility(android.view.View.VISIBLE);
+            liveChannelOsdBox.setAlpha(0f);
+            liveChannelOsdBox.setTranslationY(-dp(20));
+            liveChannelOsdBox.animate().alpha(1f).translationY(0f).setDuration(220).start();
+            mainHandler.postDelayed(hideLiveChannelOsdRunnable, 3500);
         });
     }
 
@@ -2125,8 +2177,7 @@ public class MainActivity extends Activity {
         if (nextIdx < 0) nextIdx += currentCategoryChannels.size();
         LiveTvEngine.LiveChannel nextCh = currentCategoryChannels.get(nextIdx);
         activeTvChannel = nextCh;
-        showPlayerHud("📺  [CH " + (nextIdx + 1) + "/" + currentCategoryChannels.size() + "]  " + nextCh.name + "\n"
-                + (nextCh.epgTitle != null && !nextCh.epgTitle.isEmpty() ? nextCh.epgTitle : "En Vivo"));
+        showLiveChannelOsd(nextIdx + 1, currentCategoryChannels.size(), nextCh);
         tuneAndPlayFullscreen(nextCh);
     }
 
@@ -7252,6 +7303,168 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void showDownloadsPage() {
+        if (catalogBrowser != null) {
+            catalogBrowser.dispose();
+            catalogBrowser = null;
+        }
+        page = "downloads";
+        activeTab = "downloads";
+
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.HORIZONTAL);
+        root.setBackgroundColor(Color.rgb(14, 18, 26));
+
+        LinearLayout side = buildSidebar("downloads");
+        root.addView(side, new LinearLayout.LayoutParams(-2, -1));
+
+        LinearLayout main = new LinearLayout(this);
+        main.setOrientation(LinearLayout.VERTICAL);
+        main.setPadding(dp(28), dp(24), dp(28), dp(24));
+        root.addView(main, new LinearLayout.LayoutParams(0, -1, 1));
+
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView title = text("📥  Mis Descargas (Modo Offline)", 26, Color.WHITE);
+        title.setTypeface(null, Typeface.BOLD);
+        headerRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+
+        Button openFolderBtn = new Button(this);
+        openFolderBtn.setText("📂 Abrir Carpeta del Sistema");
+        openFolderBtn.setTextColor(Color.WHITE);
+        openFolderBtn.setTextSize(13);
+        openFolderBtn.setAllCaps(false);
+        openFolderBtn.setFocusable(true);
+        GradientDrawable ofBg = new GradientDrawable();
+        ofBg.setColor(Color.rgb(32, 42, 60));
+        ofBg.setCornerRadius(8);
+        openFolderBtn.setBackground(ofBg);
+        openFolderBtn.setOnClickListener(v -> LeoDownloadManager.openDownloadsFolder(this));
+        headerRow.addView(openFolderBtn, new LinearLayout.LayoutParams(-2, dp(40)));
+
+        main.addView(headerRow);
+
+        TextView subtitle = text("Reproduce tus contenidos descargados sin conexión a internet desde tu almacenamiento interno o USB.", 14, Color.rgb(168, 178, 195));
+        subtitle.setPadding(0, dp(6), 0, dp(18));
+        main.addView(subtitle);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFocusable(false);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+
+        java.util.List<LeoDownloadManager.DownloadedItem> items = LeoDownloadManager.getDownloadedItems(this);
+
+        if (items.isEmpty()) {
+            LinearLayout emptyBox = new LinearLayout(this);
+            emptyBox.setOrientation(LinearLayout.VERTICAL);
+            emptyBox.setGravity(Gravity.CENTER);
+            emptyBox.setPadding(dp(30), dp(60), dp(30), dp(60));
+
+            TextView icon = text("📥", 48, Color.GRAY);
+            icon.setGravity(Gravity.CENTER);
+            emptyBox.addView(icon);
+
+            TextView msg = text("No se encontraron videos descargados", 18, Color.WHITE);
+            msg.setGravity(Gravity.CENTER);
+            msg.setTypeface(null, Typeface.BOLD);
+            msg.setPadding(0, dp(14), 0, dp(6));
+            emptyBox.addView(msg);
+
+            TextView sub = text("Los videos que descargues desde las opciones de reproducción o almacenes en tu carpeta Downloads/LeoTV aparecerán aquí para verlos sin internet.", 14, Color.rgb(168, 178, 195));
+            sub.setGravity(Gravity.CENTER);
+            emptyBox.addView(sub);
+
+            content.addView(emptyBox);
+        } else {
+            for (LeoDownloadManager.DownloadedItem it : items) {
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setFocusable(true);
+                row.setClickable(true);
+                row.setPadding(dp(18), dp(14), dp(18), dp(14));
+
+                GradientDrawable rbg = new GradientDrawable();
+                rbg.setColor(Color.rgb(22, 28, 40));
+                rbg.setCornerRadius(12);
+                rbg.setStroke(dp(1), Color.rgb(44, 55, 78));
+                row.setBackground(rbg);
+
+                TextView playIcon = text("▶", 20, Color.rgb(74, 222, 128));
+                playIcon.setPadding(0, 0, dp(14), 0);
+                row.addView(playIcon);
+
+                LinearLayout col = new LinearLayout(this);
+                col.setOrientation(LinearLayout.VERTICAL);
+
+                TextView titleTv = text(it.title, 16, Color.WHITE);
+                titleTv.setTypeface(null, Typeface.BOLD);
+                col.addView(titleTv);
+
+                TextView infoTv = text("Tamaño: " + it.formattedSize() + "  ·  Archivo: " + it.file.getName(), 12, Color.rgb(160, 175, 200));
+                infoTv.setPadding(0, dp(3), 0, 0);
+                col.addView(infoTv);
+
+                row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+
+                Button delBtn = new Button(this);
+                delBtn.setText("🗑️ Borrar");
+                delBtn.setTextColor(Color.rgb(255, 120, 120));
+                delBtn.setTextSize(12);
+                delBtn.setAllCaps(false);
+                delBtn.setFocusable(true);
+                GradientDrawable dbBg = new GradientDrawable();
+                dbBg.setColor(Color.rgb(44, 24, 28));
+                dbBg.setCornerRadius(8);
+                delBtn.setBackground(dbBg);
+                delBtn.setOnClickListener(v -> {
+                    android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(MainActivity.this);
+                    b.setTitle("Eliminar descarga");
+                    b.setMessage("¿Deseas eliminar '" + it.title + "' del dispositivo?");
+                    b.setPositiveButton("Eliminar", (d, w) -> {
+                        LeoDownloadManager.deleteDownloadedItem(it);
+                        showDownloadsPage();
+                    });
+                    b.setNegativeButton("Cancelar", null);
+                    b.show();
+                });
+                LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, dp(38));
+                dlp.setMargins(dp(12), 0, 0, 0);
+                row.addView(delBtn, dlp);
+
+                row.setOnClickListener(v -> {
+                    playbackReturnPage = "downloads";
+                    playMovie(it.title, it.file.toURI().toString(), "Descargas Locales");
+                });
+
+                row.setOnFocusChangeListener((v, f) -> {
+                    GradientDrawable g = new GradientDrawable();
+                    g.setColor(f ? Color.rgb(36, 48, 72) : Color.rgb(22, 28, 40));
+                    g.setCornerRadius(12);
+                    g.setStroke(f ? dp(3) : dp(1), f ? Color.WHITE : Color.rgb(44, 55, 78));
+                    row.setBackground(g);
+                    row.setScaleX(f ? 1.01f : 1f);
+                    row.setScaleY(f ? 1.01f : 1f);
+                });
+
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+                rlp.setMargins(0, 0, 0, dp(10));
+                content.addView(row, rlp);
+            }
+        }
+
+        scroll.addView(content);
+        main.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+        side.post(() -> {
+            if (side.getChildCount() > 7)
+                side.getChildAt(7).requestFocus();
+        });
+    }
+
     private void renderEntriesGrid6Col(LinearLayout container, java.util.List<CatalogData.Entry> entries) {
         GridLayout grid = new GridLayout(this);
         grid.setColumnCount(6);
@@ -7720,6 +7933,7 @@ public class MainActivity extends Activity {
         addSideIcon(side, "📺", "tv".equals(currentSection), "TV en vivo", this::showLiveTvStudio);
         addSideIcon(side, "❤️", "favorites".equals(currentSection), "Favoritos", this::showFavoritesPage);
         addSideIcon(side, "🔖", "watch_later".equals(currentSection), "Ver más tarde", this::showWatchLaterPage);
+        addSideIcon(side, "📥", "downloads".equals(currentSection), "Mis Descargas", this::showDownloadsPage);
         if (!ParentalControlEngine.isParentalLocked(this)) {
             addSideIcon(side, "🔞", "adults".equals(currentSection), "Zona Adultos (+18)", () -> {
                 activeTab = "adults";
@@ -7732,7 +7946,7 @@ public class MainActivity extends Activity {
 
         addSideIcon(side, "🚀", false, "Buscar Actualizaciones de Leo TV", this::triggerAppUpdateCheck);
         addSideIcon(side, "🔄", false, "Actualizar Catálogo y Deportes", this::triggerCatalogUpdate);
-        addSideIcon(side, "📥", false, "Descargas", () -> LeoDownloadManager.openDownloadsFolder(this));
+        addSideIcon(side, "📥", "downloads".equals(currentSection), "Descargas", this::showDownloadsPage);
         addSideIcon(side, "⚙️", "sources".equals(currentSection), "Ajustes y Personalizar", this::showSettingsDialog);
         return side;
     }
@@ -10764,6 +10978,76 @@ public class MainActivity extends Activity {
             hudLp.setMargins(0, dp(28), 0, 0);
             overlay.addView(playerHudView, hudLp);
 
+            // 1.5. Banner flotante OSD de Canal estilo Decodificador de TV (durante Zapping)
+            LinearLayout liveOsd = new LinearLayout(this);
+            liveChannelOsdBox = liveOsd;
+            liveOsd.setOrientation(LinearLayout.HORIZONTAL);
+            liveOsd.setGravity(Gravity.CENTER_VERTICAL);
+            liveOsd.setPadding(dp(18), dp(12), dp(22), dp(12));
+            GradientDrawable liveOsdBg = new GradientDrawable();
+            liveOsdBg.setColor(Color.argb(235, 12, 16, 26));
+            liveOsdBg.setCornerRadius(dp(16));
+            liveOsdBg.setStroke(dp(2), Color.rgb(212, 175, 55));
+            liveOsd.setBackground(liveOsdBg);
+            liveOsd.setVisibility(android.view.View.GONE);
+
+            // Número gigante de canal
+            TextView numTv = text("01", 28, Color.rgb(245, 197, 66));
+            numTv.setTypeface(null, Typeface.BOLD);
+            numTv.setPadding(0, 0, dp(14), 0);
+            liveOsdNumText = numTv;
+            liveOsd.addView(numTv);
+
+            // Logo del canal
+            ImageView logoIv = new ImageView(this);
+            logoIv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            liveOsdLogo = logoIv;
+            LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(44), dp(44));
+            logoLp.setMargins(0, 0, dp(14), 0);
+            liveOsd.addView(logoIv, logoLp);
+
+            // Columna con Nombre del canal, EPG y Próximo programa
+            LinearLayout liveInfoCol = new LinearLayout(this);
+            liveInfoCol.setOrientation(LinearLayout.VERTICAL);
+
+            LinearLayout nameRow = new LinearLayout(this);
+            nameRow.setOrientation(LinearLayout.HORIZONTAL);
+            nameRow.setGravity(Gravity.CENTER_VERTICAL);
+
+            TextView nameTv = text("Canal de TV", 18, Color.WHITE);
+            nameTv.setTypeface(null, Typeface.BOLD);
+            liveOsdNameText = nameTv;
+            nameRow.addView(nameTv);
+
+            TextView qBadge = text(" FHD ", 11, Color.BLACK);
+            qBadge.setTypeface(null, Typeface.BOLD);
+            GradientDrawable liveQbBg = new GradientDrawable();
+            liveQbBg.setColor(Color.rgb(74, 222, 128));
+            liveQbBg.setCornerRadius(dp(4));
+            qBadge.setBackground(liveQbBg);
+            LinearLayout.LayoutParams liveQbLp = new LinearLayout.LayoutParams(-2, -2);
+            liveQbLp.setMargins(dp(10), 0, 0, 0);
+            liveOsdQualityBadge = qBadge;
+            nameRow.addView(qBadge, liveQbLp);
+
+            liveInfoCol.addView(nameRow);
+
+            TextView epgTv = text("🔴 En Vivo", 13, Color.rgb(215, 225, 245));
+            epgTv.setPadding(0, dp(2), 0, dp(1));
+            liveOsdEpgTitle = epgTv;
+            liveInfoCol.addView(epgTv);
+
+            TextView nxtTv = text("Programación continua", 11, Color.rgb(155, 170, 195));
+            liveOsdEpgNext = nxtTv;
+            liveInfoCol.addView(nxtTv);
+
+            liveOsd.addView(liveInfoCol);
+
+            android.widget.FrameLayout.LayoutParams liveOsdLp = new android.widget.FrameLayout.LayoutParams(
+                    dp(420), -2, Gravity.TOP | Gravity.START);
+            liveOsdLp.setMargins(dp(36), dp(32), 0, 0);
+            overlay.addView(liveOsd, liveOsdLp);
+
             // 2. Barra de acciones rápidas inferior (Audio, Calidad, Subtítulos y Relación de Aspecto)
             LinearLayout osdBar = new LinearLayout(this);
             playerOsdBar = osdBar;
@@ -12003,6 +12287,9 @@ public class MainActivity extends Activity {
             } else if ("watch_later".equals(playbackReturnPage)) {
                 playbackReturnPage = "home";
                 showWatchLaterPage();
+            } else if ("downloads".equals(playbackReturnPage)) {
+                playbackReturnPage = "home";
+                showDownloadsPage();
             } else {
                 home();
             }
@@ -12016,6 +12303,8 @@ public class MainActivity extends Activity {
         } else if ("category_grid".equals(page)) {
             returnToHomeFromCategoryGrid();
         } else if ("live_tv".equals(page)) {
+            home();
+        } else if ("downloads".equals(page)) {
             home();
         } else if ("lunified_search".equals(page)) {
             home();

@@ -386,6 +386,103 @@ public final class LeoDownloadManager {
         }, "direct-downloader-" + System.currentTimeMillis()).start();
     }
 
+    public static final class DownloadedItem {
+        public final File file;
+        public final String title;
+        public final long sizeBytes;
+        public final long lastModified;
+
+        public DownloadedItem(File file, String title, long sizeBytes, long lastModified) {
+            this.file = file;
+            this.title = title;
+            this.sizeBytes = sizeBytes;
+            this.lastModified = lastModified;
+        }
+
+        public String formattedSize() {
+            if (sizeBytes <= 0) return "0 MB";
+            double mb = sizeBytes / (1024.0 * 1024.0);
+            if (mb < 1024) {
+                return String.format(Locale.US, "%.1f MB", mb);
+            }
+            double gb = mb / 1024.0;
+            return String.format(Locale.US, "%.2f GB", gb);
+        }
+    }
+
+    public static java.util.List<DownloadedItem> getDownloadedItems(Context context) {
+        java.util.List<DownloadedItem> list = new java.util.ArrayList<>();
+        if (context == null) return list;
+
+        java.util.Set<String> visitedPaths = new java.util.HashSet<>();
+        java.util.List<File> searchDirs = new java.util.ArrayList<>();
+
+        // 1. Carpeta LeoTV en Downloads público
+        try {
+            File pub = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+            if (pub != null && pub.exists()) {
+                searchDirs.add(new File(pub, "LeoTV"));
+                searchDirs.add(pub);
+            }
+        } catch (Exception ignored) {}
+
+        // 2. Carpeta de descargas propia de la app
+        try {
+            File appDownloads = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (appDownloads != null && appDownloads.exists()) {
+                searchDirs.add(new File(appDownloads, "LeoTV"));
+                searchDirs.add(appDownloads);
+            }
+        } catch (Exception ignored) {}
+
+        // 3. Fallback en getExternalFilesDir(null) o getFilesDir()
+        try {
+            File extRoot = context.getExternalFilesDir(null);
+            if (extRoot != null && extRoot.exists()) {
+                searchDirs.add(extRoot);
+            }
+            File intRoot = context.getFilesDir();
+            if (intRoot != null && intRoot.exists()) {
+                searchDirs.add(intRoot);
+            }
+        } catch (Exception ignored) {}
+
+        for (File dir : searchDirs) {
+            if (dir == null || !dir.exists() || !dir.isDirectory()) continue;
+            File[] files = dir.listFiles();
+            if (files == null) continue;
+            for (File f : files) {
+                if (f.isFile() && f.length() > 50000) { // Mayor a ~50KB para evitar residuos vacíos
+                    String path = f.getAbsolutePath();
+                    if (visitedPaths.contains(path)) continue;
+                    visitedPaths.add(path);
+
+                    String name = f.getName().toLowerCase(Locale.ROOT);
+                    if (name.endsWith(".mp4") || name.endsWith(".mkv") || name.endsWith(".ts") || name.endsWith(".webm") || name.endsWith(".avi")) {
+                        String cleanTitle = f.getName();
+                        int dot = cleanTitle.lastIndexOf('.');
+                        if (dot > 0) cleanTitle = cleanTitle.substring(0, dot);
+                        cleanTitle = cleanTitle.replace('_', ' ').trim();
+                        list.add(new DownloadedItem(f, cleanTitle, f.length(), f.lastModified()));
+                    }
+                }
+            }
+        }
+
+        // Ordenar por fecha más reciente primero
+        java.util.Collections.sort(list, (a, b) -> Long.compare(b.lastModified, a.lastModified));
+        return list;
+    }
+
+    public static boolean deleteDownloadedItem(DownloadedItem item) {
+        if (item == null || item.file == null) return false;
+        try {
+            return item.file.delete();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     public static void openDownloadsFolder(Activity activity) {
         if (activity == null)
             return;

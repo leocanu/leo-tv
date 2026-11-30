@@ -1,7 +1,7 @@
 {
-  "versionCode": 64,
-  "versionName": "0.62.0",
-  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.62.0.apk",
-  "changelog": "• Solución definitiva a América TV HD y A24: reemplazada señal que daba error HTTP 403 por señal VIP 1080p directa y funcionando\n• Desbloqueo del desplazamiento de categorías de TV: navegación D-pad abajo/arriba desliza fluidamente hasta el final para ver todas las listas\n• Nuevos filtros de Idioma y Género aparte de Países en las listas de canales (M3U e IPTV-org)\n• Eliminación de trabas y cierres: paginación por lotes de 60 canales con carga instantánea y búsqueda optimizada\n• Sintonizador inteligente con retardo de navegación (450ms) para recorrer canales velozmente sin saturar la memoria ni el reproductor\n• Protección global contra cierres forzados (Crash Guard)",
+  "versionCode": 68,
+  "versionName": "0.66.0",
+  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.66.0.apk",
+  "changelog": "• Nueva pantalla dedicada 'Mis Descargas' (Modo Offline): sección accesible desde la barra lateral con escaneo automático de almacenamiento interno y USB, listado con tamaño y fecha, reproducción directa sin conexión y opción de eliminar contenidos descargados\n• Zapping televisivo profesional con OSD flotante en pantalla completa: al cambiar de canal en vivo (D-pad Arriba / Abajo o botones de canal), se muestra un banner superior estilo decodificador con número de canal en dos dígitos (CH 01), logo de la señal, insignia de calidad (FHD/HD), título del programa en vivo actual y el próximo evento en la grilla EPG\n• Animaciones fluidas de entrada y salida automática (3.5 segundos) para una experiencia de TV ágil y sin interrupciones",
   "mandatory": false
 }
