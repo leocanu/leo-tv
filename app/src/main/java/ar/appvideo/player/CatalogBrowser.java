@@ -83,7 +83,8 @@ public final class CatalogBrowser {
     };
 
     public static File getPosterDiskCacheDir(Context ctx) {
-        if (ctx == null) return null;
+        if (ctx == null)
+            return null;
         File dir = new File(ctx.getCacheDir(), "posters");
         if (!dir.exists()) {
             dir.mkdirs();
@@ -92,7 +93,8 @@ public final class CatalogBrowser {
     }
 
     public static String getCacheKey(String url) {
-        if (url == null) return "unknown";
+        if (url == null)
+            return "unknown";
         try {
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("MD5");
             byte[] b = md.digest(url.getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -425,14 +427,16 @@ public final class CatalogBrowser {
         final String yearStr = year > 0 ? "  ·  " + year : "";
         final String kindSuffix = entry.isMovie() ? "" : "  ·  SERIE";
         if (rInfo.hasScore()) {
-            meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s%s", rInfo.score, rInfo.source, yearStr, kindSuffix));
+            meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s%s", rInfo.score, rInfo.source, yearStr,
+                    kindSuffix));
             meta.setTextColor(Color.rgb(245, 197, 66));
         } else {
             meta.setText(year > 0 ? "Sin calificación  ·  " + year + kindSuffix : "Sin calificación" + kindSuffix);
             meta.setTextColor(Color.rgb(175, 185, 200));
             RatingEngine.resolveRatingAsync(entry.title, entry.year, !entry.isMovie(), entry, activity, r -> {
                 if (r != null && r.hasScore()) {
-                    meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s%s", r.score, r.source, yearStr, kindSuffix));
+                    meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s%s", r.score, r.source, yearStr,
+                            kindSuffix));
                     meta.setTextColor(Color.rgb(245, 197, 66));
                 }
             });
@@ -514,7 +518,8 @@ public final class CatalogBrowser {
                         });
                         return;
                     }
-                } catch (Throwable ignored) {}
+                } catch (Throwable ignored) {
+                }
             }
 
             // 2. Si no está en disco, descargar vía HTTP y almacenar localmente
@@ -572,7 +577,8 @@ public final class CatalogBrowser {
                         fos.flush();
                         fos.close();
                         tmpFile.renameTo(diskFile);
-                    } catch (Throwable ignored) {}
+                    } catch (Throwable ignored) {
+                    }
                 }
 
                 BitmapFactory.Options boundsOpts = new BitmapFactory.Options();
@@ -664,7 +670,8 @@ public final class CatalogBrowser {
         topNav.addView(provBadge);
         results.addView(topNav);
 
-        // Contenedor principal estilo Vyse TV: Banner panorámico con fondo difuminado + degradé
+        // Contenedor principal estilo Vyse TV: Banner panorámico con fondo difuminado +
+        // degradé
         FrameLayout heroWrapper = new FrameLayout(activity);
         heroWrapper.setBackground(pillBg(Color.rgb(18, 22, 34), Color.rgb(44, 54, 78), 20));
         heroWrapper.setClipToOutline(true);
@@ -682,8 +689,7 @@ public final class CatalogBrowser {
         View heroGradient = new View(activity);
         android.graphics.drawable.GradientDrawable heroGradDrawable = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[] { Color.argb(245, 12, 16, 26), Color.argb(220, 15, 20, 32), Color.argb(160, 15, 20, 32) }
-        );
+                new int[] { Color.argb(245, 12, 16, 26), Color.argb(220, 15, 20, 32), Color.argb(160, 15, 20, 32) });
         heroGradient.setBackground(heroGradDrawable);
         heroWrapper.addView(heroGradient, new FrameLayout.LayoutParams(-1, -1));
 
@@ -692,7 +698,8 @@ public final class CatalogBrowser {
             loadPoster(activity, heroBackdrop, backdropUrl);
         }
 
-        // Contenedor 2 columnas (Póster a la izquierda + Metadatos y Acciones a la derecha)
+        // Contenedor 2 columnas (Póster a la izquierda + Metadatos y Acciones a la
+        // derecha)
         LinearLayout heroCard = new LinearLayout(activity);
         heroCard.setOrientation(LinearLayout.HORIZONTAL);
         heroCard.setPadding(22, 20, 22, 22);
@@ -890,22 +897,7 @@ public final class CatalogBrowser {
         }
 
         Button reportCatBtn = button(actionsRow, "⚠️  Categoría incorrecta", () -> {
-            try {
-                android.content.SharedPreferences sp = activity.getSharedPreferences("flagged_categories", Context.MODE_PRIVATE);
-                String existing = sp.getString("reports", "[]");
-                org.json.JSONArray arr = new org.json.JSONArray(existing);
-                org.json.JSONObject rep = new org.json.JSONObject();
-                rep.put("title", entry.title);
-                rep.put("year", entry.year);
-                rep.put("kind", entry.kind);
-                rep.put("provider", entry.providerName != null ? entry.providerName : provider.name());
-                rep.put("timestamp", System.currentTimeMillis());
-                arr.put(rep);
-                sp.edit().putString("reports", arr.toString()).apply();
-                Toast.makeText(activity, "✓ Reportado: '" + entry.title + "' guardado como categoría incorrecta para revisión.", Toast.LENGTH_LONG).show();
-            } catch (Exception ex) {
-                Toast.makeText(activity, "✓ Reporte guardado localmente.", Toast.LENGTH_SHORT).show();
-            }
+            showReportCategoryDialog(entry);
         }, 260);
         LinearLayout.LayoutParams rcLp = (LinearLayout.LayoutParams) reportCatBtn.getLayoutParams();
         if (rcLp != null) {
@@ -1078,7 +1070,8 @@ public final class CatalogBrowser {
             final int audioColor;
             final String desc;
 
-            SourceOption(String provider, String name, String quality, int qualityColor, String audio, int audioColor, String desc) {
+            SourceOption(String provider, String name, String quality, int qualityColor, String audio, int audioColor,
+                    String desc) {
                 this.provider = provider;
                 this.name = name;
                 this.quality = quality;
@@ -1091,19 +1084,31 @@ public final class CatalogBrowser {
 
         List<SourceOption> sources = new ArrayList<>();
         if (entry.isMovie()) {
-            sources.add(new SourceOption("CineHax", "CineHax Ultra", "1080p FHD", Color.rgb(74, 222, 128), "LATINO", Color.rgb(56, 189, 248), "Servidores Vimeos de alta velocidad sin cortes"));
-            sources.add(new SourceOption("SoloLatino", "SoloLatino HD", "1080p", Color.rgb(74, 222, 128), "LATINO DUAL", Color.rgb(250, 204, 21), "Multi-servidor en audio latino nativo"));
-            sources.add(new SourceOption("Cuevana", "Cuevana Direct", "720p HD", Color.rgb(147, 197, 253), "LATINO / SUB", Color.rgb(167, 139, 250), "Streams rápidos y estables"));
-            sources.add(new SourceOption("CineCalidad", "CineCalidad", "1080p", Color.rgb(74, 222, 128), "ESPAÑOL", Color.rgb(244, 114, 182), "Estrenos y versiones optimizadas"));
-            sources.add(new SourceOption("Pelispedia", "Pelispedia Web", "720p", Color.rgb(147, 197, 253), "MULTI-AUDIO", Color.rgb(251, 146, 60), "Servidores alternativos de respaldo"));
+            sources.add(new SourceOption("CineHax", "CineHax Ultra", "1080p FHD", Color.rgb(74, 222, 128), "LATINO",
+                    Color.rgb(56, 189, 248), "Servidores Vimeos de alta velocidad sin cortes"));
+            sources.add(new SourceOption("SoloLatino", "SoloLatino HD", "1080p", Color.rgb(74, 222, 128), "LATINO DUAL",
+                    Color.rgb(250, 204, 21), "Multi-servidor en audio latino nativo"));
+            sources.add(new SourceOption("Cuevana", "Cuevana Direct", "720p HD", Color.rgb(147, 197, 253),
+                    "LATINO / SUB", Color.rgb(167, 139, 250), "Streams rápidos y estables"));
+            sources.add(new SourceOption("CineCalidad", "CineCalidad", "1080p", Color.rgb(74, 222, 128), "ESPAÑOL",
+                    Color.rgb(244, 114, 182), "Estrenos y versiones optimizadas"));
+            sources.add(new SourceOption("Pelispedia", "Pelispedia Web", "720p", Color.rgb(147, 197, 253),
+                    "MULTI-AUDIO", Color.rgb(251, 146, 60), "Servidores alternativos de respaldo"));
         } else {
-            sources.add(new SourceOption("CineHax", "CineHax Series", "1080p FHD", Color.rgb(74, 222, 128), "LATINO", Color.rgb(56, 189, 248), "Temporadas completas en Full HD"));
-            sources.add(new SourceOption("SoloLatino", "SoloLatino Series", "1080p", Color.rgb(74, 222, 128), "LATINO DUAL", Color.rgb(250, 204, 21), "Capítulos en español latino"));
-            sources.add(new SourceOption("Cuevana", "Cuevana Series", "720p HD", Color.rgb(147, 197, 253), "LATINO / SUB", Color.rgb(167, 139, 250), "Emisiones al día y finalizadas"));
-            sources.add(new SourceOption("Seriesflix", "Seriesflix", "720p", Color.rgb(147, 197, 253), "ESPAÑOL", Color.rgb(244, 114, 182), "Catálogo de series y miniseries"));
-            sources.add(new SourceOption("LatAnime", "LatAnime HD", "1080p FHD", Color.rgb(74, 222, 128), "JAP / LATINO", Color.rgb(250, 204, 21), "Especializado en anime y subtítulos fieles"));
-            sources.add(new SourceOption("TioAnime", "TioAnime", "720p HD", Color.rgb(147, 197, 253), "SUBTITULADO", Color.rgb(167, 139, 250), "Emisiones simultáneas desde Japón"));
-            sources.add(new SourceOption("Pelispedia", "Pelispedia", "720p", Color.rgb(147, 197, 253), "MULTI-AUDIO", Color.rgb(251, 146, 60), "Respaldo multicanal"));
+            sources.add(new SourceOption("CineHax", "CineHax Series", "1080p FHD", Color.rgb(74, 222, 128), "LATINO",
+                    Color.rgb(56, 189, 248), "Temporadas completas en Full HD"));
+            sources.add(new SourceOption("SoloLatino", "SoloLatino Series", "1080p", Color.rgb(74, 222, 128),
+                    "LATINO DUAL", Color.rgb(250, 204, 21), "Capítulos en español latino"));
+            sources.add(new SourceOption("Cuevana", "Cuevana Series", "720p HD", Color.rgb(147, 197, 253),
+                    "LATINO / SUB", Color.rgb(167, 139, 250), "Emisiones al día y finalizadas"));
+            sources.add(new SourceOption("Seriesflix", "Seriesflix", "720p", Color.rgb(147, 197, 253), "ESPAÑOL",
+                    Color.rgb(244, 114, 182), "Catálogo de series y miniseries"));
+            sources.add(new SourceOption("LatAnime", "LatAnime HD", "1080p FHD", Color.rgb(74, 222, 128),
+                    "JAP / LATINO", Color.rgb(250, 204, 21), "Especializado en anime y subtítulos fieles"));
+            sources.add(new SourceOption("TioAnime", "TioAnime", "720p HD", Color.rgb(147, 197, 253), "SUBTITULADO",
+                    Color.rgb(167, 139, 250), "Emisiones simultáneas desde Japón"));
+            sources.add(new SourceOption("Pelispedia", "Pelispedia", "720p", Color.rgb(147, 197, 253), "MULTI-AUDIO",
+                    Color.rgb(251, 146, 60), "Respaldo multicanal"));
         }
 
         for (int i = 0; i < sources.size(); i++) {
@@ -1171,7 +1176,8 @@ public final class CatalogBrowser {
             });
 
             list.addView(row);
-            if (i == 0) row.requestFocus();
+            if (i == 0)
+                row.requestFocus();
         }
 
         // Opción de Reproductor Externo
@@ -1214,6 +1220,100 @@ public final class CatalogBrowser {
 
         // Botón Cancelar al pie
         Button cancelBtn = button(root, "Cerrar", dialog::dismiss, -1);
+        cancelBtn.setPadding(0, dp(8), 0, dp(8));
+
+        dialog.setContentView(root);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+        dialog.show();
+    }
+
+    private void showReportCategoryDialog(CatalogData.Entry entry) {
+        final android.app.Dialog dialog = new android.app.Dialog(activity);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+        LinearLayout root = new LinearLayout(activity);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(24), dp(20), dp(24), dp(20));
+        root.setBackground(pillBg(Color.rgb(18, 22, 32), Color.rgb(48, 58, 86), 18));
+
+        TextView titleTv = new TextView(activity);
+        titleTv.setText("⚠️ REPORTAR CATEGORÍA INCORRECTA");
+        titleTv.setTextSize(17);
+        titleTv.setTypeface(null, Typeface.BOLD);
+        titleTv.setTextColor(Color.WHITE);
+        root.addView(titleTv);
+
+        TextView subTv = new TextView(activity);
+        subTv.setText("'" + entry.title + "'  ·  Seleccioná el motivo del reporte:");
+        subTv.setTextSize(13);
+        subTv.setTextColor(Color.rgb(160, 178, 208));
+        subTv.setPadding(0, dp(4), 0, dp(14));
+        root.addView(subTv);
+
+        String[] reasons = new String[] {
+                "No pertenece a Novelas / Series Turcas",
+                "No pertenece a Doramas / Series Asiáticas",
+                "No pertenece a Series / Películas Latinas",
+                "No pertenece a Animación / Infantil (contenido adulto)",
+                "Género incorrecto (Acción, Terror, Comedia, etc.)",
+                "Título repetido o carátula equivocada"
+        };
+
+        for (int i = 0; i < reasons.length; i++) {
+            final String reason = reasons[i];
+            Button optBtn = new Button(activity);
+            optBtn.setText("• " + reason);
+            optBtn.setTextSize(13);
+            optBtn.setTextColor(Color.WHITE);
+            optBtn.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            optBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
+            optBtn.setFocusable(true);
+            optBtn.setBackground(pillBg(Color.rgb(26, 32, 48), Color.rgb(46, 56, 82), 12));
+            LinearLayout.LayoutParams oLp = new LinearLayout.LayoutParams(dp(440), -2);
+            oLp.setMargins(0, 0, 0, dp(8));
+            root.addView(optBtn, oLp);
+
+            optBtn.setOnFocusChangeListener((v, f) -> {
+                optBtn.setBackground(pillBg(
+                        f ? Color.rgb(42, 54, 86) : Color.rgb(26, 32, 48),
+                        f ? Color.WHITE : Color.rgb(46, 56, 82),
+                        12));
+                optBtn.setScaleX(f ? 1.02f : 1.0f);
+                optBtn.setScaleY(f ? 1.02f : 1.0f);
+            });
+
+            optBtn.setOnClickListener(v -> {
+                try {
+                    android.content.SharedPreferences sp = activity.getSharedPreferences("flagged_categories", Context.MODE_PRIVATE);
+                    String existing = sp.getString("reports", "[]");
+                    org.json.JSONArray arr = new org.json.JSONArray(existing);
+                    org.json.JSONObject rep = new org.json.JSONObject();
+                    rep.put("title", entry.title);
+                    rep.put("year", entry.year);
+                    rep.put("kind", entry.kind);
+                    rep.put("reason", reason);
+                    rep.put("provider", entry.providerName != null ? entry.providerName : provider.name());
+                    rep.put("timestamp", System.currentTimeMillis());
+                    arr.put(rep);
+                    sp.edit().putString("reports", arr.toString()).apply();
+
+                    // Guardar set rápido para filtrado inmediato en MainActivity
+                    java.util.Set<String> titles = new java.util.HashSet<>(sp.getStringSet("flagged_titles", new java.util.HashSet<>()));
+                    titles.add(entry.title.trim().toLowerCase(java.util.Locale.ROOT));
+                    sp.edit().putStringSet("flagged_titles", titles).apply();
+
+                    Toast.makeText(activity, "✓ Gracias. '" + entry.title + "' reportado y ocultado de categorías incorrectas.", Toast.LENGTH_LONG).show();
+                } catch (Exception ex) {
+                    Toast.makeText(activity, "✓ Reporte guardado.", Toast.LENGTH_SHORT).show();
+                }
+                dialog.dismiss();
+            });
+            if (i == 0) optBtn.requestFocus();
+        }
+
+        Button cancelBtn = button(root, "Cancelar", dialog::dismiss, -1);
         cancelBtn.setPadding(0, dp(8), 0, dp(8));
 
         dialog.setContentView(root);
@@ -1295,7 +1395,8 @@ public final class CatalogBrowser {
         lp.setMargins(0, 0, dp(16), dp(12));
         card.setLayoutParams(lp);
 
-        // Miniatura 16:9 del capítulo con badges superpuestos (Estilo Vyse TV / Stremio)
+        // Miniatura 16:9 del capítulo con badges superpuestos (Estilo Vyse TV /
+        // Stremio)
         FrameLayout thumbBox = new FrameLayout(activity);
         thumbBox.setBackground(pillBg(Color.rgb(24, 28, 42), Color.rgb(55, 65, 92), 14));
         thumbBox.setClipToOutline(true);
@@ -1386,14 +1487,16 @@ public final class CatalogBrowser {
         card.addView(infoBox, new LinearLayout.LayoutParams(-1, -2));
 
         TextView epTitle = new TextView(activity);
-        String epCleanTitle = (ep.title != null && !ep.title.trim().isEmpty() && !"null".equalsIgnoreCase(ep.title.trim()))
-                ? ep.title.trim() : ("Episodio " + ep.episode);
+        String epCleanTitle = (ep.title != null && !ep.title.trim().isEmpty()
+                && !"null".equalsIgnoreCase(ep.title.trim()))
+                        ? ep.title.trim()
+                        : ("Episodio " + ep.episode);
         String displayTitle = epCleanTitle.toLowerCase(Locale.ROOT).startsWith("episodio " + ep.episode)
                 || epCleanTitle.toLowerCase(Locale.ROOT).startsWith("capítulo " + ep.episode)
                 || epCleanTitle.toLowerCase(Locale.ROOT).startsWith("capitulo " + ep.episode)
                 || epCleanTitle.startsWith(ep.episode + ".")
-                ? epCleanTitle
-                : (ep.episode + ". " + epCleanTitle);
+                        ? epCleanTitle
+                        : (ep.episode + ". " + epCleanTitle);
         epTitle.setText(displayTitle);
         epTitle.setTextSize(14);
         epTitle.setTextColor(isEpWatched ? Color.rgb(120, 220, 160) : Color.WHITE);

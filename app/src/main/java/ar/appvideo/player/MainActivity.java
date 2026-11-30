@@ -53,6 +53,10 @@ public class MainActivity extends Activity {
     private LinearLayout root;
     private int returnScrollY = 0;
     private String returnCarouselId = "";
+    private int returnGridScrollY = 0;
+    private String returnGridLastClickedTitle = "";
+    private ScrollView currentCategoryGridScroll = null;
+    private GridLayout currentCategoryGridLayout = null;
     private String searchFilterKind = "all";
     private String searchSortBy = "rating";
 
@@ -4595,6 +4599,12 @@ public class MainActivity extends Activity {
     }
 
     private void onPosterClicked(PosterItem item) {
+        if ("category_grid".equals(page) && currentCategoryGridScroll != null) {
+            returnGridScrollY = currentCategoryGridScroll.getScrollY();
+            returnGridLastClickedTitle = item.title;
+        } else if ("home".equals(page) && pageScroll != null) {
+            returnScrollY = pageScroll.getScrollY();
+        }
         if ("Demo".equals(item.providerName)) {
             openChannel("Demo");
             return;
@@ -4741,6 +4751,8 @@ public class MainActivity extends Activity {
             returnScrollY = pageScroll.getScrollY();
         }
         returnCarouselId = carouselId;
+        returnGridScrollY = 0;
+        returnGridLastClickedTitle = "";
         showCategoryGridView(categoryTitle, providerName, kind, query);
     }
 
@@ -4838,6 +4850,7 @@ public class MainActivity extends Activity {
         final ScrollView gridScroll = new ScrollView(this);
         gridScroll.setVerticalScrollBarEnabled(true);
         gridScroll.setFillViewport(false);
+        currentCategoryGridScroll = gridScroll;
 
         LinearLayout gridContent = new LinearLayout(this);
         gridContent.setOrientation(LinearLayout.VERTICAL);
@@ -4846,6 +4859,7 @@ public class MainActivity extends Activity {
         final GridLayout grid = new GridLayout(this);
         grid.setColumnCount(6);
         grid.setOrientation(GridLayout.HORIZONTAL);
+        currentCategoryGridLayout = grid;
         gridContent.addView(grid, new LinearLayout.LayoutParams(-1, -2));
 
         // Pie de página con indicador de carga
@@ -4937,6 +4951,7 @@ public class MainActivity extends Activity {
 
                             if (res != null && !res.entries.isEmpty()) {
                                 for (CatalogData.Entry e : res.entries) {
+                                    if (isTitleFlaggedIncorrect(e.title)) continue;
                                     if (isTurkish && isNonTurkishTitle(e.title)) continue;
                                     newItems.add(new PosterItem(
                                             e.title,
@@ -5001,6 +5016,7 @@ public class MainActivity extends Activity {
                                                     if (to == null) continue;
                                                     String tTitle = to.optString("title", to.optString("name", ""));
                                                     if (tTitle.isEmpty()) continue;
+                                                    if (isTitleFlaggedIncorrect(tTitle)) continue;
                                                     if (isTurkish && isNonTurkishTitle(tTitle)) continue;
                                                     String posterPath = to.optString("poster_path", "");
                                                     String pUrl = posterPath.startsWith("/") ? "https://image.tmdb.org/t/p/w342" + posterPath : "";
@@ -5054,6 +5070,17 @@ public class MainActivity extends Activity {
 
                             counterText.setText(
                                     "Cargados: " + totalLoaded[0] + " títulos  ·  Página " + (currentPage[0] - 1));
+                            if (returnGridScrollY > 0 && pageToLoad == 1) {
+                                gridScroll.post(() -> {
+                                    gridScroll.scrollTo(0, returnGridScrollY);
+                                    if (returnGridLastClickedTitle != null && !returnGridLastClickedTitle.isEmpty()) {
+                                        android.view.View target = grid.findViewWithTag("grid_card_" + returnGridLastClickedTitle);
+                                        if (target != null) {
+                                            target.requestFocus();
+                                        }
+                                    }
+                                });
+                            }
                             if (hasMore[0]) {
                                 statusText.setText("⬇ Desplázate hacia abajo para cargar la página " + currentPage[0]);
                                 loadMoreBtn.setText("⬇  Cargar página " + currentPage[0]);
@@ -5109,6 +5136,9 @@ public class MainActivity extends Activity {
         card.setPadding(dp(4), dp(4), dp(4), dp(6));
         card.setFocusable(true);
         card.setClickable(true);
+        if (item.title != null && !item.title.isEmpty()) {
+            card.setTag("grid_card_" + item.title);
+        }
 
         GradientDrawable normalBg = new GradientDrawable();
         normalBg.setColor(Color.TRANSPARENT);
@@ -5338,6 +5368,18 @@ public class MainActivity extends Activity {
                 return t;
             });
 
+    public boolean isTitleFlaggedIncorrect(String title) {
+        if (title == null || title.trim().isEmpty()) return false;
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("flagged_categories", android.content.Context.MODE_PRIVATE);
+            java.util.Set<String> flagged = sp.getStringSet("flagged_titles", null);
+            if (flagged != null && flagged.contains(title.trim().toLowerCase(java.util.Locale.ROOT))) {
+                return true;
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
     public static boolean isNonTurkishTitle(String title) {
         if (title == null) return false;
         String t = title.toLowerCase(java.util.Locale.ROOT);
@@ -5394,6 +5436,7 @@ public class MainActivity extends Activity {
                         || (categoryTitle != null && (categoryTitle.contains("2026") || categoryTitle.contains("Estrenos")));
                 for (int i = offset; i < res.entries.size() && live.size() < 14; i++) {
                     CatalogData.Entry e = res.entries.get(i);
+                    if (isTitleFlaggedIncorrect(e.title)) continue;
                     if ("country:tr".equals(kind) || (categoryTitle != null && categoryTitle.contains("Turcas"))) {
                         if (isNonTurkishTitle(e.title)) continue;
                     }
@@ -9437,6 +9480,16 @@ public class MainActivity extends Activity {
         currentFirstRail = firstRail;
         final LinearLayout focusTarget = firstRail;
         side.post(() -> {
+            if (pageScroll != null && returnScrollY > 0) {
+                pageScroll.scrollTo(0, returnScrollY);
+                if (returnCarouselId != null && !returnCarouselId.isEmpty()) {
+                    android.view.View target = root.findViewWithTag(returnCarouselId + "_see_all");
+                    if (target != null) {
+                        target.requestFocus();
+                        return;
+                    }
+                }
+            }
             if (focusTarget != null && focusTarget.getChildCount() > 0) {
                 focusTarget.getChildAt(0).requestFocus();
             } else if (side.getChildCount() > 2) {
