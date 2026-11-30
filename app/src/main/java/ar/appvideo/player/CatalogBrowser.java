@@ -28,6 +28,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.List;
 import java.util.Stack;
 import java.util.concurrent.ExecutorService;
@@ -663,15 +664,39 @@ public final class CatalogBrowser {
         topNav.addView(provBadge);
         results.addView(topNav);
 
-        // Contenedor principal 2 columnas (Póster a la izquierda + Metadatos y Acciones
-        // a la derecha)
+        // Contenedor principal estilo Vyse TV: Banner panorámico con fondo difuminado + degradé
+        FrameLayout heroWrapper = new FrameLayout(activity);
+        heroWrapper.setBackground(pillBg(Color.rgb(18, 22, 34), Color.rgb(44, 54, 78), 20));
+        heroWrapper.setClipToOutline(true);
+        LinearLayout.LayoutParams hwLp = new LinearLayout.LayoutParams(-1, -2);
+        hwLp.setMargins(0, 6, 16, 18);
+        results.addView(heroWrapper, hwLp);
+
+        // Fondo panorámico (Backdrop)
+        ImageView heroBackdrop = new ImageView(activity);
+        heroBackdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        heroBackdrop.setAlpha(0.25f);
+        heroWrapper.addView(heroBackdrop, new FrameLayout.LayoutParams(-1, -1));
+
+        // Gradiente oscuro sobre el backdrop para legibilidad impecable
+        View heroGradient = new View(activity);
+        android.graphics.drawable.GradientDrawable heroGradDrawable = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] { Color.argb(245, 12, 16, 26), Color.argb(220, 15, 20, 32), Color.argb(160, 15, 20, 32) }
+        );
+        heroGradient.setBackground(heroGradDrawable);
+        heroWrapper.addView(heroGradient, new FrameLayout.LayoutParams(-1, -1));
+
+        String backdropUrl = (entry.backdrop != null && !entry.backdrop.isEmpty()) ? entry.backdrop : entry.poster;
+        if (backdropUrl != null && !backdropUrl.isEmpty()) {
+            loadPoster(activity, heroBackdrop, backdropUrl);
+        }
+
+        // Contenedor 2 columnas (Póster a la izquierda + Metadatos y Acciones a la derecha)
         LinearLayout heroCard = new LinearLayout(activity);
         heroCard.setOrientation(LinearLayout.HORIZONTAL);
         heroCard.setPadding(22, 20, 22, 22);
-        heroCard.setBackground(pillBg(Color.rgb(20, 25, 38), Color.rgb(48, 58, 84), 18));
-        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(-1, -2);
-        heroLp.setMargins(0, 6, 16, 18);
-        results.addView(heroCard, heroLp);
+        heroWrapper.addView(heroCard, new FrameLayout.LayoutParams(-1, -2));
 
         // Póster grande con bordes redondeados (estilo Zapp TV)
         FrameLayout posterFrame = new FrameLayout(activity);
@@ -1361,7 +1386,15 @@ public final class CatalogBrowser {
         card.addView(infoBox, new LinearLayout.LayoutParams(-1, -2));
 
         TextView epTitle = new TextView(activity);
-        epTitle.setText(ep.episode + ". " + ep.title);
+        String epCleanTitle = (ep.title != null && !ep.title.trim().isEmpty() && !"null".equalsIgnoreCase(ep.title.trim()))
+                ? ep.title.trim() : ("Episodio " + ep.episode);
+        String displayTitle = epCleanTitle.toLowerCase(Locale.ROOT).startsWith("episodio " + ep.episode)
+                || epCleanTitle.toLowerCase(Locale.ROOT).startsWith("capítulo " + ep.episode)
+                || epCleanTitle.toLowerCase(Locale.ROOT).startsWith("capitulo " + ep.episode)
+                || epCleanTitle.startsWith(ep.episode + ".")
+                ? epCleanTitle
+                : (ep.episode + ". " + epCleanTitle);
+        epTitle.setText(displayTitle);
         epTitle.setTextSize(14);
         epTitle.setTextColor(isEpWatched ? Color.rgb(120, 220, 160) : Color.WHITE);
         epTitle.setTypeface(null, Typeface.BOLD);

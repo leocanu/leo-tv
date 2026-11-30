@@ -4908,14 +4908,21 @@ public class MainActivity extends Activity {
                         final boolean[] nextAvailable = new boolean[] { false };
 
                         if ("YouTube+".equals(providerName) || (categoryTitle != null && categoryTitle.contains("Conciertos"))) {
-                            String q = (query != null && !query.trim().isEmpty()) ? query : "concierto completo recital en vivo hd";
+                            String[] concertQueries = new String[] {
+                                    "concierto completo recital en vivo hd",
+                                    "recital completo estadio vivo hd rock",
+                                    "live concert full show oficial festival",
+                                    "recital en vivo musica festival hd"
+                            };
+                            int qIdx = Math.min(pageToLoad - 1, concertQueries.length - 1);
+                            String q = (query != null && !query.trim().isEmpty()) ? query : concertQueries[qIdx];
                             java.util.List<CatalogData.Entry> ytRes = YouTubeEngine.search(q);
                             if (ytRes != null && !ytRes.isEmpty()) {
                                 for (CatalogData.Entry e : ytRes) {
                                     newItems.add(new PosterItem(e.title, e.year > 0 ? e.year : 2024, false, e.poster, "YouTube+", e.title, e));
                                 }
                             }
-                            nextAvailable[0] = false;
+                            nextAvailable[0] = pageToLoad < 5;
                         } else {
                             CatalogData.CatalogPage res = null;
                             try {
@@ -4925,6 +4932,8 @@ public class MainActivity extends Activity {
                             } catch (Exception ignored) {}
 
                             boolean isTurkish = (categoryTitle != null && categoryTitle.contains("Turcas")) || (kind != null && kind.contains("tr"));
+                            boolean isKorean = (categoryTitle != null && (categoryTitle.contains("Corean") || categoryTitle.contains("K-Drama"))) || (kind != null && kind.contains("kr"));
+                            boolean isLatin = (categoryTitle != null && categoryTitle.contains("Latin")) || (kind != null && (kind.contains("mx") || kind.contains("latin")));
 
                             if (res != null && !res.entries.isEmpty()) {
                                 for (CatalogData.Entry e : res.entries) {
@@ -4941,47 +4950,77 @@ public class MainActivity extends Activity {
                                 nextAvailable[0] = res.next || res.entries.size() >= 12;
                             }
 
-                            // Si es catálogo turco y llegamos a la página 3 o se acabaron los items de CineHax, ampliar con TMDB
-                            if (isTurkish && (newItems.size() < 12 || pageToLoad >= 3)) {
+                            // Si se agotaron los items del proveedor o para enriquecer el catálogo, consultar TMDB Discovery
+                            if (newItems.size() < 12 || pageToLoad >= 2) {
                                 try {
+                                    String tmdbKey = RatingEngine.getTmdbKey();
                                     int tmdbPage = Math.max(1, pageToLoad);
-                                    String tmdbUrl = "https://api.themoviedb.org/3/discover/tv?api_key=45a7698501e74f826a7e0fe7b12e83fb&with_origin_country=TR&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
-                                    HttpURLConnection tConn = (HttpURLConnection) new URL(tmdbUrl).openConnection();
-                                    tConn.setRequestProperty("User-Agent", HttpSupport.USER_AGENT);
-                                    tConn.setConnectTimeout(8000);
-                                    tConn.setReadTimeout(10000);
-                                    if (tConn.getResponseCode() == 200) {
-                                        BufferedReader tbr = new BufferedReader(new InputStreamReader(tConn.getInputStream()));
-                                        StringBuilder tsb = new StringBuilder();
-                                        String tline;
-                                        while ((tline = tbr.readLine()) != null) tsb.append(tline);
-                                        tbr.close();
-                                        JSONObject tj = new JSONObject(tsb.toString());
-                                        JSONArray tarr = tj.optJSONArray("results");
-                                        if (tarr != null) {
-                                            for (int ti = 0; ti < tarr.length(); ti++) {
-                                                JSONObject to = tarr.optJSONObject(ti);
-                                                if (to == null) continue;
-                                                String tTitle = to.optString("name", to.optString("original_name", ""));
-                                                if (isNonTurkishTitle(tTitle)) continue;
-                                                String posterPath = to.optString("poster_path", "");
-                                                String pUrl = posterPath.startsWith("/") ? "https://image.tmdb.org/t/p/w342" + posterPath : "";
-                                                int tYear = 0;
-                                                String firstAir = to.optString("first_air_date", "");
-                                                if (firstAir.length() >= 4) {
-                                                    try { tYear = Integer.parseInt(firstAir.substring(0, 4)); } catch (Exception ignored) {}
+                                    String tmdbUrl = null;
+                                    boolean tmdbIsSeries = "serie".equals(kind) || (categoryTitle != null && (categoryTitle.contains("Series") || categoryTitle.contains("Novelas") || categoryTitle.contains("Dramas")));
+
+                                    if (isTurkish) {
+                                        tmdbUrl = "https://api.themoviedb.org/3/discover/tv?api_key=" + tmdbKey + "&with_origin_country=TR&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
+                                        tmdbIsSeries = true;
+                                    } else if (isKorean) {
+                                        tmdbUrl = "https://api.themoviedb.org/3/discover/" + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey + "&with_origin_country=KR&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
+                                    } else if (isLatin) {
+                                        tmdbUrl = "https://api.themoviedb.org/3/discover/" + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey + "&with_origin_country=MX|CO|AR&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
+                                    } else if (kind != null && kind.startsWith("genre:")) {
+                                        String gSlug = kind.substring(6).toLowerCase();
+                                        int gId = 0;
+                                        if (gSlug.contains("accion")) gId = 28;
+                                        else if (gSlug.contains("terror")) gId = 27;
+                                        else if (gSlug.contains("ciencia") || gSlug.contains("scifi")) gId = 878;
+                                        else if (gSlug.contains("comedia")) gId = 35;
+                                        else if (gSlug.contains("romance")) gId = 10749;
+                                        else if (gSlug.contains("animacion") || gSlug.contains("anime")) gId = 16;
+                                        else if (gSlug.contains("documental")) gId = 99;
+                                        if (gId > 0) {
+                                            tmdbUrl = "https://api.themoviedb.org/3/discover/movie?api_key=" + tmdbKey + "&with_genres=" + gId + "&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
+                                        }
+                                    } else if (categoryTitle != null && (categoryTitle.contains("2026") || categoryTitle.contains("Estrenos"))) {
+                                        tmdbUrl = "https://api.themoviedb.org/3/discover/" + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey + "&language=es-MX&sort_by=popularity.desc&" + (tmdbIsSeries ? "first_air_date.gte=2024-01-01" : "primary_release_date.gte=2024-01-01") + "&page=" + tmdbPage;
+                                    }
+
+                                    if (tmdbUrl != null) {
+                                        HttpURLConnection tConn = (HttpURLConnection) new URL(tmdbUrl).openConnection();
+                                        tConn.setRequestProperty("User-Agent", HttpSupport.USER_AGENT);
+                                        tConn.setConnectTimeout(8000);
+                                        tConn.setReadTimeout(10000);
+                                        if (tConn.getResponseCode() == 200) {
+                                            BufferedReader tbr = new BufferedReader(new InputStreamReader(tConn.getInputStream(), "UTF-8"));
+                                            StringBuilder tsb = new StringBuilder();
+                                            String tline;
+                                            while ((tline = tbr.readLine()) != null) tsb.append(tline);
+                                            tbr.close();
+                                            JSONObject tj = new JSONObject(tsb.toString());
+                                            JSONArray tarr = tj.optJSONArray("results");
+                                            if (tarr != null) {
+                                                for (int ti = 0; ti < tarr.length(); ti++) {
+                                                    JSONObject to = tarr.optJSONObject(ti);
+                                                    if (to == null) continue;
+                                                    String tTitle = to.optString("title", to.optString("name", ""));
+                                                    if (tTitle.isEmpty()) continue;
+                                                    if (isTurkish && isNonTurkishTitle(tTitle)) continue;
+                                                    String posterPath = to.optString("poster_path", "");
+                                                    String pUrl = posterPath.startsWith("/") ? "https://image.tmdb.org/t/p/w342" + posterPath : "";
+                                                    int tYear = 0;
+                                                    String dateStr = to.optString("release_date", to.optString("first_air_date", ""));
+                                                    if (dateStr.length() >= 4) {
+                                                        try { tYear = Integer.parseInt(dateStr.substring(0, 4)); } catch (Exception ignored) {}
+                                                    }
+                                                    // Evitar duplicados
+                                                    boolean dup = false;
+                                                    for (PosterItem existing : newItems) {
+                                                        if (existing.title.equalsIgnoreCase(tTitle)) { dup = true; break; }
+                                                    }
+                                                    if (!dup) {
+                                                        newItems.add(new PosterItem(tTitle, tYear > 0 ? tYear : 2024, tmdbIsSeries, pUrl, "CineHax", tTitle, null));
+                                                    }
                                                 }
-                                                // Evitar duplicados
-                                                boolean dup = false;
-                                                for (PosterItem existing : newItems) {
-                                                    if (existing.title.equalsIgnoreCase(tTitle)) { dup = true; break; }
-                                                }
-                                                if (!dup) {
-                                                    newItems.add(new PosterItem(tTitle, tYear > 0 ? tYear : 2024, true, pUrl, "CineHax", tTitle, null));
-                                                }
+                                                int totalPages = tj.optInt("total_pages", 1);
+                                                nextAvailable[0] = tmdbPage < totalPages;
                                             }
-                                            int totalPages = tj.optInt("total_pages", 1);
-                                            nextAvailable[0] = tmdbPage < totalPages;
                                         }
                                     }
                                 } catch (Exception ignored) {}

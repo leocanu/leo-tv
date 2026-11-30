@@ -35,6 +35,10 @@ public final class RatingEngine {
             "f090bb54758cabf231fb605d3e3e0468"
     };
 
+    public static String getTmdbKey() {
+        return TMDB_KEYS[0];
+    }
+
     public static final class RatingInfo {
         public final double score;
         public final String source; // "TMDB", "TVMaze", "IMDb"

@@ -83,8 +83,13 @@ public final class ZappCatalogEngine {
 
         public EpisodeCard(int s, int e, String t, String ov, String th, String air, int rt, boolean play) {
             season = s; episode = e;
-            title = (t == null || t.isEmpty()) ? ("Episodio " + e) : t;
-            overview = ov == null ? "" : ov;
+            String cleanT = (t != null) ? t.trim() : "";
+            if (cleanT.isEmpty() || "null".equalsIgnoreCase(cleanT) || cleanT.equalsIgnoreCase("Episodio " + e)) {
+                title = "Episodio " + e;
+            } else {
+                title = cleanT;
+            }
+            overview = (ov == null || "null".equalsIgnoreCase(ov.trim())) ? "" : ov.trim();
             thumbUrl = th == null ? "" : th;
             airDate = air == null ? "" : air;
             runtime = rt;
