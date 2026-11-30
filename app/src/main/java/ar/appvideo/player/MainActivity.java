@@ -5351,6 +5351,8 @@ public class MainActivity extends Activity {
                 if (res == null || res.entries.isEmpty())
                     return;
                 java.util.List<PosterItem> live = new java.util.ArrayList<>();
+                boolean is2026Rail = "movies2026".equals(carouselId) || "series2026".equals(carouselId)
+                        || (categoryTitle != null && (categoryTitle.contains("2026") || categoryTitle.contains("Estrenos")));
                 for (int i = offset; i < res.entries.size() && live.size() < 14; i++) {
                     CatalogData.Entry e = res.entries.get(i);
                     if ("country:tr".equals(kind) || (categoryTitle != null && categoryTitle.contains("Turcas"))) {
@@ -5368,9 +5370,7 @@ public class MainActivity extends Activity {
                             continue;
                         }
                     }
-                    boolean is2026Rail = "movies2026".equals(carouselId) || "series2026".equals(carouselId)
-                            || (categoryTitle != null && (categoryTitle.contains("2026") || categoryTitle.contains("Estrenos")));
-                    if (is2026Rail && e.year > 0 && e.year < 2025) {
+                    if (is2026Rail && e.year > 0 && e.year < 2024) {
                         continue;
                     }
                     if ("latin".equals(carouselId)) {
@@ -5386,6 +5386,23 @@ public class MainActivity extends Activity {
                             providerName,
                             e.title,
                             e));
+                }
+                if (is2026Rail && live.size() < 10) {
+                    java.util.List<PosterItem> defaults = "series2026".equals(carouselId)
+                            ? defaultSeries2026(providerName)
+                            : defaultMovies2026(providerName);
+                    for (PosterItem defItem : defaults) {
+                        boolean exists = false;
+                        for (PosterItem li : live) {
+                            if (li.title != null && li.title.equalsIgnoreCase(defItem.title)) {
+                                exists = true;
+                                break;
+                            }
+                        }
+                        if (!exists && live.size() < 14) {
+                            live.add(defItem);
+                        }
+                    }
                 }
                 if (live.isEmpty())
                     return;
@@ -5892,34 +5909,48 @@ public class MainActivity extends Activity {
 
     private java.util.List<PosterItem> defaultMovies2026(String prov) {
         return java.util.Arrays.asList(
-                new PosterItem("Colisión", 2026, false,
-                        "https://image.tmdb.org/t/p/w342/8cdWjvZQUExUUTzyp4t6EDMubfO.jpg", prov, "Colision", null),
-                new PosterItem("Velocidad y Deseo", 2026, false,
-                        "https://image.tmdb.org/t/p/w342/vpnVM9B6NMmQpWeZvzLvDESb2QY.jpg", prov, "Drive", null),
-                new PosterItem("Contra el huracán", 2026, false,
-                        "https://image.tmdb.org/t/p/w342/wTnV3PCVW5O92JMrFvvrRcV39RU.jpg", prov, "Huracan", null),
-                new PosterItem("Masterplan", 2026, false,
-                        "https://image.tmdb.org/t/p/w342/cdqLnri3NEGcmfnqwk2TSIYtddg.jpg", prov, "Masterplan", null),
-                new PosterItem("Tenzing", 2026, false,
-                        "https://image.tmdb.org/t/p/w342/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg", prov, "Tenzing", null),
-                new PosterItem("Sacrificio: Los Elegidos", 2026, false,
-                        "https://image.tmdb.org/t/p/w342/b33nnKl1GSFbao4l3fZDDqsMx0F.jpg", prov, "Sacrifice", null));
+                new PosterItem("Gladiador II", 2024, false,
+                        "https://image.tmdb.org/t/p/w500/fbcs5AxrdXwyj1b8bGGMgC9kXrM.jpg", prov, "Gladiador II", null),
+                new PosterItem("Deadpool & Wolverine", 2024, false,
+                        "https://image.tmdb.org/t/p/w500/6aY3OzCIdxoBMYdiH5s17rWFFFA.jpg", prov, "Deadpool & Wolverine", null),
+                new PosterItem("IntensaMente 2", 2024, false,
+                        "https://image.tmdb.org/t/p/w500/4HEJdpcmTGm3BWWic31G4aCnuC6.jpg", prov, "IntensaMente 2", null),
+                new PosterItem("Alien: Romulus", 2024, false,
+                        "https://image.tmdb.org/t/p/w500/8PYqGSd8MOm5ce8io4qNSAiSExW.jpg", prov, "Alien Romulus", null),
+                new PosterItem("Duna: Parte dos", 2024, false,
+                        "https://image.tmdb.org/t/p/w500/6o5cJjA4srfvU52UKWaqPUuPPgl.jpg", prov, "Duna: Parte dos", null),
+                new PosterItem("Moana 2", 2024, false,
+                        "https://image.tmdb.org/t/p/w500/mLAGAFUrRw9pphjnbnhtG1hASSN.jpg", prov, "Moana 2", null),
+                new PosterItem("Wicked", 2024, false,
+                        "https://image.tmdb.org/t/p/w500/hDQXqvmmikekQ15uxhisBDwEA63.jpg", prov, "Wicked", null),
+                new PosterItem("Los Juegos del Hambre: Amanecer en la cosecha", 2026, false,
+                        "https://image.tmdb.org/t/p/w500/8K4lZ5oepk3kArMWfQuqSegxSRe.jpg", prov, "Juegos del Hambre", null),
+                new PosterItem("Spider-Man: Un nuevo día", 2026, false,
+                        "https://image.tmdb.org/t/p/w500/fBFjaDWfNslvrs6bJjknmG27wOS.jpg", prov, "Spider-Man", null),
+                new PosterItem("Avengers: Doomsday", 2026, false,
+                        "https://image.tmdb.org/t/p/w500/3A4IzhQHCzX5nuQParZp07F5rCT.jpg", prov, "Avengers", null));
     }
 
     private java.util.List<PosterItem> defaultSeries2026(String prov) {
         return java.util.Arrays.asList(
-                new PosterItem("Lupin", 2026, true, "https://image.tmdb.org/t/p/w342/sgxawbFB5Vi5OkPWQLNfl3dvkNJ.jpg",
-                        prov, "Lupin", null),
-                new PosterItem("La lista terminal", 2026, true,
-                        "https://image.tmdb.org/t/p/w342/71f3JHlJ3G5G0Fp7b3uX2hB8X1B.jpg", prov, "Terminal", null),
-                new PosterItem("Cyberpunk: Edgerunners", 2026, true,
-                        "https://image.tmdb.org/t/p/w342/7jSWOc6jWSw5hZ78HB8Hw3pJxuk.jpg", prov, "Cyberpunk", null),
-                new PosterItem("La mesa final", 2026, true,
-                        "https://image.tmdb.org/t/p/w342/dDlEmu3EZ0Pgg93K2SVNLCjCSvE.jpg", prov, "Mesa", null),
-                new PosterItem("Tulsa King", 2026, true,
-                        "https://image.tmdb.org/t/p/w342/fwTv3RPRAIy0maOMns5eYRRwnDk.jpg", prov, "Tulsa King", null),
-                new PosterItem("Crystal Lake", 2026, true,
-                        "https://image.tmdb.org/t/p/w342/49WJfeN0moxb9IPfGn8AIqMGskD.jpg", prov, "Crystal", null));
+                new PosterItem("El Pingüino", 2024, true,
+                        "https://image.tmdb.org/t/p/w500/mW2qLgX1Z336obi5rWKQFaKw98n.jpg", prov, "El Pinguino", null),
+                new PosterItem("Fallout", 2024, true,
+                        "https://image.tmdb.org/t/p/w500/bseAODUUu5ZpX5W0Nip3yGsN143.jpg", prov, "Fallout", null),
+                new PosterItem("Shōgun", 2024, true,
+                        "https://image.tmdb.org/t/p/w500/uIoDvVOQaKjSfz2oihkVS8M7l1v.jpg", prov, "Shogun", null),
+                new PosterItem("El juego del calamar", 2024, true,
+                        "https://image.tmdb.org/t/p/w500/xx3Zurg2mVep7UhXAjeYuetOvsB.jpg", prov, "Calamar", null),
+                new PosterItem("La casa del dragón", 2024, true,
+                        "https://image.tmdb.org/t/p/w500/szyVpg9K3LL5s8VFAGkXzlxgZUk.jpg", prov, "Casa del dragon", null),
+                new PosterItem("The Last of Us", 2025, true,
+                        "https://image.tmdb.org/t/p/w500/tNQWO6cNzQYCyvw36mUcAQQyf5F.jpg", prov, "Last of Us", null),
+                new PosterItem("Severance", 2025, true,
+                        "https://image.tmdb.org/t/p/w500/1sylo2yeVyJ8KMZgcZLSopR66DA.jpg", prov, "Severance", null),
+                new PosterItem("Dexter: Resurrección", 2025, true,
+                        "https://image.tmdb.org/t/p/w500/9g3aBbdil24htceqmx7xLdFISOj.jpg", prov, "Dexter", null),
+                new PosterItem("Solo Leveling", 2024, true,
+                        "https://image.tmdb.org/t/p/w500/eCD7WS9h4lCT8N4Xavc9u8R1IGk.jpg", prov, "Solo Leveling", null));
     }
 
     private java.util.List<PosterItem> defaultAction2026(String prov) {
@@ -10550,20 +10581,25 @@ public class MainActivity extends Activity {
     }
 
     private void playMovie(String title, String url, String origin, java.util.Map<String, String> headers) {
-        if (url != null && (url.contains("tvf90.com") || url.contains("r=") || url.contains("stream="))
-                && !url.contains(".m3u8")) {
-            Toast.makeText(this, "Conectando con señal deportiva en vivo...", Toast.LENGTH_SHORT).show();
+        boolean isDynamicWebResolver = url != null && !"resolved_stream".equals(origin)
+                && (url.contains("tvf90.com") || url.contains("embed/eventos.html") || (url.contains("futbol-libre") && url.contains("r=")))
+                && !url.contains(".m3u8") && !url.contains(".ts");
+        if (isDynamicWebResolver) {
+            if (isFinishing() || isDestroyed()) return;
+            showStatus("⚽ Conectando con señal deportiva...");
+            showPlayerHud("⚽ Conectando señal deportiva...");
             new Thread(() -> {
                 java.util.Map<String, String> resolvedHdrs = new java.util.HashMap<>();
                 if (headers != null)
                     resolvedHdrs.putAll(headers);
                 String realM3u8 = LiveTvEngine.resolveDynamicStream(url, resolvedHdrs);
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
                     if (realM3u8 != null && !realM3u8.isEmpty() && realM3u8.startsWith("http")) {
-                        playMovie(title, realM3u8, origin, resolvedHdrs);
+                        playMovie(title, realM3u8, "resolved_stream", resolvedHdrs);
                     } else {
-                        Toast.makeText(this, "La señal deportiva no está disponible en este momento",
-                                Toast.LENGTH_SHORT).show();
+                        showStatus("⚠️ Señal no disponible");
+                        showPlayerHud("⚠️ Señal deportiva no disponible por el momento");
                     }
                 });
             }).start();
