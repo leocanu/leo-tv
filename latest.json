@@ -1,7 +1,7 @@
 {
-  "versionCode": 61,
-  "versionName": "0.59.0",
-  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.59.0.apk",
-  "changelog": "• Sección 'Anime' renombrada limpiamente (sin categoría Shonen)\n• Carátulas de Anime y Cine Clásico 100% restauradas con CDN oficial TMDB\n• 5 listas IPTV verificadas integradas (Deportes VIP, LaLiga, Cine/Series Latina, Conmebol y Eventos)\n• Diagnóstico mejorado en comprobador de actualizaciones",
+  "versionCode": 64,
+  "versionName": "0.62.0",
+  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.62.0.apk",
+  "changelog": "• Solución definitiva a América TV HD y A24: reemplazada señal que daba error HTTP 403 por señal VIP 1080p directa y funcionando\n• Desbloqueo del desplazamiento de categorías de TV: navegación D-pad abajo/arriba desliza fluidamente hasta el final para ver todas las listas\n• Nuevos filtros de Idioma y Género aparte de Países en las listas de canales (M3U e IPTV-org)\n• Eliminación de trabas y cierres: paginación por lotes de 60 canales con carga instantánea y búsqueda optimizada\n• Sintonizador inteligente con retardo de navegación (450ms) para recorrer canales velozmente sin saturar la memoria ni el reproductor\n• Protección global contra cierres forzados (Crash Guard)",
   "mandatory": false
 }

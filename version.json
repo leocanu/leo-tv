@@ -1,7 +1,7 @@
 {
-  "versionCode": 63,
-  "versionName": "0.61.0",
-  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.61.0.apk",
-  "changelog": "• TV en Vivo anti-dummies: Botón y atajo hacia la izquierda para Pantalla Completa inmediato\n• Solución total al error HTTP 403 (Acceso denegado) en pantalla completa con inyección de cabeceras\n• Eliminación del bloqueo del engranaje de opciones en pantalla completa al cambiar de canal (Zapping fluido arriba/abajo)\n• 5 listas IPTV verificadas integradas en las categorías de TV en vivo (España VIP, DAZN LaLiga, El Matemático, Dejate de Mamadas, SuperX y BirdKick)\n• Canales deportivos prémium verificados en vivo (DAZN LaLiga HD, Movistar+, DAZN F1, Copa del Rey)\n• Corrección de fuentes y enlaces en eventos deportivos en directo",
+  "versionCode": 64,
+  "versionName": "0.62.0",
+  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.62.0.apk",
+  "changelog": "• Solución definitiva a América TV HD y A24: reemplazada señal que daba error HTTP 403 por señal VIP 1080p directa y funcionando\n• Desbloqueo del desplazamiento de categorías de TV: navegación D-pad abajo/arriba desliza fluidamente hasta el final para ver todas las listas\n• Nuevos filtros de Idioma y Género aparte de Países en las listas de canales (M3U e IPTV-org)\n• Eliminación de trabas y cierres: paginación por lotes de 60 canales con carga instantánea y búsqueda optimizada\n• Sintonizador inteligente con retardo de navegación (450ms) para recorrer canales velozmente sin saturar la memoria ni el reproductor\n• Protección global contra cierres forzados (Crash Guard)",
   "mandatory": false
 }

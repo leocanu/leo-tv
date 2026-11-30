@@ -134,10 +134,10 @@ public final class LiveTvEngine {
                     "HD 1080p", "Telenoche · Noticiero Central", "Los 8 Escalones del Millón"));
 
             list.add(new LiveChannel("ar_america", "América TV HD", "argentina",
-                    "https://prepublish.f.qaotic.net/a07/americahls-100056/playlist_720p.m3u8",
-                    "https://stream1.sersat.com/hls/americatv.m3u8",
+                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/4723",
+                    "http://dejatedemamadas.neospaxy.top:8080/2071731269309618/53fe1f9c7510/10072",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/Am%C3%A9rica_TV_%28Nuevo_logo_Junio_2020%29.png/500px-Am%C3%A9rica_TV_%28Nuevo_logo_Junio_2020%29.png",
-                    "HD 720p", "América Noticias · Emisión Central", "LAM / Intrusos en el Espectáculo"));
+                    "HD 1080p", "América Noticias · Emisión Central", "LAM / Intrusos en el Espectáculo"));
 
             list.add(new LiveChannel("ar_tn", "TN (Todo Noticias 24H)", "argentina",
                     "https://live-01-01-tn.vodgc.net/TN_DAI_Beta/index.m3u8",
@@ -157,7 +157,8 @@ public final class LiveTvEngine {
                     "HD 1080p", "Las Noticias de las 26 · En directo", "Resumen Internacional 24H"));
 
             list.add(new LiveChannel("ar_a24", "A24 Noticias", "argentina",
-                    "http://138.59.227.20:8000/play/a05u/index.m3u8", "",
+                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/4722",
+                    "http://138.59.227.20:8000/play/a05u/index.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/A24_logo_2021.svg/500px-A24_logo_2021.svg.png",
                     "HD 1080p", "El Noticiero de A24 · En Vivo", "Debate Abierto"));
 
@@ -1189,6 +1190,33 @@ public final class LiveTvEngine {
 
         public String getBackupStream() {
             return streamUrls.size() > 1 ? streamUrls.get(1) : "";
+        }
+
+        public String getLanguageCode() {
+            String c = country != null ? country.toUpperCase() : "";
+            if (c.equals("AR") || c.equals("ES") || c.equals("MX") || c.equals("CO") || c.equals("CL") ||
+                c.equals("PE") || c.equals("UY") || c.equals("PY") || c.equals("BO") || c.equals("EC") ||
+                c.equals("VE") || c.equals("CR") || c.equals("GT") || c.equals("HN") || c.equals("NI") ||
+                c.equals("PA") || c.equals("SV") || c.equals("DO") || c.equals("PR")) {
+                return "es";
+            }
+            if (c.equals("US") || c.equals("GB") || c.equals("UK") || c.equals("CA") || c.equals("AU") ||
+                c.equals("NZ") || c.equals("IE")) {
+                return "en";
+            }
+            if (c.equals("BR") || c.equals("PT")) {
+                return "pt";
+            }
+            if (c.equals("FR") || c.equals("BE")) {
+                return "fr";
+            }
+            if (c.equals("IT")) {
+                return "it";
+            }
+            if (c.equals("DE") || c.equals("AT") || c.equals("CH")) {
+                return "de";
+            }
+            return "other";
         }
     }
 

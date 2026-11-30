@@ -1043,8 +1043,14 @@ public class MainActivity extends Activity {
     private final java.util.List<android.view.View> sideNavButtons = new java.util.ArrayList<>();
     private android.view.View activeSidebarView = null;
     private LinearLayout currentFirstRail = null;
+    private Runnable liveTvTuneRunnable = null;
+    private Runnable catSwitchRunnable = null;
 
     private void releaseLiveTvPlayer() {
+        if (liveTvTuneRunnable != null) {
+            mainHandler.removeCallbacks(liveTvTuneRunnable);
+            liveTvTuneRunnable = null;
+        }
         if (liveTvBufferingWatchdogRunnable != null) {
             mainHandler.removeCallbacks(liveTvBufferingWatchdogRunnable);
             liveTvBufferingWatchdogRunnable = null;
@@ -1427,12 +1433,18 @@ public class MainActivity extends Activity {
                     g.setStroke(dp(2), Color.rgb(245, 197, 66));
                     activeCatBtn = catBtn;
                     if (liveTvCatScroll != null) {
-                        liveTvCatScroll.smoothScrollTo(0, Math.max(0, catBtn.getTop() - dp(40)));
+                        liveTvCatScroll.smoothScrollTo(0, Math.max(0, catBtn.getTop() - dp(60)));
                     }
                     if (!cat.id.equals(activeTvCat)) {
-                        activeTvCat = cat.id;
-                        chanHeading.setText(cat.label);
-                        renderTvChannels(chanCol, cat.id);
+                        if (catSwitchRunnable != null) {
+                            mainHandler.removeCallbacks(catSwitchRunnable);
+                        }
+                        catSwitchRunnable = () -> {
+                            activeTvCat = cat.id;
+                            chanHeading.setText(cat.label);
+                            renderTvChannels(chanCol, cat.id);
+                        };
+                        mainHandler.postDelayed(catSwitchRunnable, 300);
                     }
                 }
                 catBtn.setBackground(g);
@@ -1440,7 +1452,31 @@ public class MainActivity extends Activity {
             });
             catBtn.setOnKeyListener((v, keyCode, event) -> {
                 if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                    if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                        int idx = catItems.indexOfChild(catBtn);
+                        if (idx >= 0 && idx < catItems.getChildCount() - 1) {
+                            View next = catItems.getChildAt(idx + 1);
+                            if (next != null) {
+                                next.requestFocus();
+                                if (liveTvCatScroll != null) {
+                                    liveTvCatScroll.smoothScrollTo(0, Math.max(0, next.getTop() - dp(60)));
+                                }
+                                return true;
+                            }
+                        }
+                    } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                        int idx = catItems.indexOfChild(catBtn);
+                        if (idx > 0) {
+                            View prev = catItems.getChildAt(idx - 1);
+                            if (prev != null) {
+                                prev.requestFocus();
+                                if (liveTvCatScroll != null) {
+                                    liveTvCatScroll.smoothScrollTo(0, Math.max(0, prev.getTop() - dp(60)));
+                                }
+                                return true;
+                            }
+                        }
+                    } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
                         if (liveTvChannelsContainer != null && liveTvChannelsContainer.getChildCount() > 0) {
                             for (int ci = 0; ci < liveTvChannelsContainer.getChildCount(); ci++) {
                                 View cv = liveTvChannelsContainer.getChildAt(ci);
@@ -1655,7 +1691,11 @@ public class MainActivity extends Activity {
                 });
             }
             card.setOnClickListener(v -> {
-                if (activeTvChannel != null && ch.id.equals(activeTvChannel.id)) {
+                if (liveTvTuneRunnable != null) {
+                    mainHandler.removeCallbacks(liveTvTuneRunnable);
+                    liveTvTuneRunnable = null;
+                }
+                if (activeTvChannel != null && ch.id.equals(activeTvChannel.id) && liveTvPlayer != null && liveTvPlayer.isPlaying()) {
                     enterLiveTvFullscreen();
                 } else {
                     tuneLiveChannel(ch);
@@ -1671,7 +1711,25 @@ public class MainActivity extends Activity {
                 card.animate().scaleX(f ? 1.02f : 1f).scaleY(f ? 1.02f : 1f).setDuration(120).start();
                 fsBadge.setVisibility(f || cur ? android.view.View.VISIBLE : android.view.View.GONE);
                 if (f) {
-                    tuneLiveChannel(ch);
+                    if (liveTvChannelTitle != null) {
+                        liveTvChannelTitle.setText(ch.name);
+                    }
+                    if (liveTvEpgCurrent != null) {
+                        liveTvEpgCurrent.setText("▶ Ahora: " + ch.epgTitle);
+                    }
+                    if (liveTvEpgNext != null) {
+                        liveTvEpgNext.setText("⏭ Siguiente: " + ch.epgNext);
+                    }
+                    if (liveTvStatus != null) {
+                        liveTvStatus.setVisibility(android.view.View.VISIBLE);
+                        liveTvStatus.setText("Sintonizando " + ch.name + " · " + ch.quality + "...");
+                    }
+                    if (liveTvTuneRunnable != null) {
+                        mainHandler.removeCallbacks(liveTvTuneRunnable);
+                    }
+                    liveTvTuneRunnable = () -> tuneLiveChannel(ch);
+                    mainHandler.postDelayed(liveTvTuneRunnable, 450);
+
                     if (liveTvChanScroll != null) {
                         liveTvChanScroll.smoothScrollTo(0, Math.max(0, card.getTop() - dp(60)));
                     }
@@ -1679,7 +1737,34 @@ public class MainActivity extends Activity {
             });
             card.setOnKeyListener((v, keyCode, event) -> {
                 if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                    if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                        int idx = liveTvChannelsContainer != null ? liveTvChannelsContainer.indexOfChild(card) : -1;
+                        if (idx >= 0 && idx < liveTvChannelsContainer.getChildCount() - 1) {
+                            View next = liveTvChannelsContainer.getChildAt(idx + 1);
+                            if (next != null) {
+                                next.requestFocus();
+                                if (liveTvChanScroll != null) {
+                                    liveTvChanScroll.smoothScrollTo(0, Math.max(0, next.getTop() - dp(60)));
+                                }
+                                return true;
+                            }
+                        }
+                    } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                        int idx = liveTvChannelsContainer != null ? liveTvChannelsContainer.indexOfChild(card) : -1;
+                        if (idx > 0) {
+                            View prev = liveTvChannelsContainer.getChildAt(idx - 1);
+                            if (prev != null) {
+                                prev.requestFocus();
+                                if (liveTvChanScroll != null) {
+                                    liveTvChanScroll.smoothScrollTo(0, Math.max(0, prev.getTop() - dp(60)));
+                                }
+                                return true;
+                            }
+                        } else if (idx == 0 && liveTvTopFsBtn != null) {
+                            liveTvTopFsBtn.requestFocus();
+                            return true;
+                        }
+                    } else if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
                         // Anti-dummies: al hacer para la izquierda desde la lista de canales
                         // resalta de inmediato la opción de Pantalla Completa
                         if (liveTvTopFsBtn != null) {
@@ -1691,13 +1776,6 @@ public class MainActivity extends Activity {
                         } else if (activeCatBtn != null) {
                             activeCatBtn.requestFocus();
                             return true;
-                        }
-                    } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-                        if (liveTvChannelsContainer != null && liveTvChannelsContainer.indexOfChild(card) == 0) {
-                            if (liveTvTopFsBtn != null) {
-                                liveTvTopFsBtn.requestFocus();
-                                return true;
-                            }
                         }
                     } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
                         if (liveTvFsBtn != null) {
@@ -1793,6 +1871,7 @@ public class MainActivity extends Activity {
         if (ch == null || urlToPlay == null || urlToPlay.isEmpty())
             return;
         try {
+            releaseLiveTvPlayer();
             // 1. DESACTIVAR cola asíncrona de MediaCodec para eliminar stalls de AudioTrack
             // y sonido robótico
             DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
@@ -2113,22 +2192,131 @@ public class MainActivity extends Activity {
 
     private boolean m3uCompactMode = true;
     private String m3uSelectedGroup = "Todos";
+    private String m3uSelLanguage = "all";
+    private String m3uSelGenre = "all";
+    private String m3uSelCountry = "ALL";
     private String m3uSearchFilter = "";
+    private int m3uPageCount = 1;
     private java.util.List<String[]> currentM3uEntries = new java.util.ArrayList<>();
     private LinearLayout m3uChannelsContainer = null;
     private TextView m3uCountLabel = null;
     private Button m3uToggleModeBtn = null;
+    private Runnable m3uSearchDebounceRunnable = null;
+    private final java.util.List<Button> m3uLanguageButtons = new java.util.ArrayList<>();
+    private final java.util.List<Button> m3uGenreButtons = new java.util.ArrayList<>();
+    private final java.util.List<Button> m3uCountryButtons = new java.util.ArrayList<>();
+
+    private static String detectM3uLanguage(String title, String group) {
+        String t = ((title != null ? title : "") + " " + (group != null ? group : "")).toLowerCase();
+        if (t.contains("es |") || t.contains("es:") || t.contains("spain") || t.contains("españ") ||
+            t.contains("latino") || t.contains("latam") || t.contains("arg") || t.contains("mex") ||
+            t.contains("colomb") || t.contains("chile") || t.contains("peru") || t.contains("uruguay") ||
+            t.contains("conmebol") || t.contains("laliga") || t.contains("dazn") || t.contains("movistar") ||
+            t.contains("pelicula") || t.contains("película") || t.contains("cine") || t.contains("infantil") ||
+            t.contains("noticia") || t.contains("deporte") || t.contains("fútbol") || t.contains("futbol") ||
+            t.contains("musica") || t.contains("música") || t.contains("abierto") || t.contains("canales") ||
+            t.contains("en vivo") || t.contains("serie")) {
+            return "es";
+        }
+        if (t.contains("usa") || t.contains("us:") || t.contains("uk:") || t.contains("english") ||
+            t.contains("inglés") || t.contains("ingles") || t.contains("canada") || t.contains("australia")) {
+            return "en";
+        }
+        if (t.contains("br:") || t.contains("pt:") || t.contains("brasil") || t.contains("portug")) {
+            return "pt";
+        }
+        if (t.contains("fr:") || t.contains("france") || t.contains("franc")) {
+            return "fr";
+        }
+        if (t.contains("it:") || t.contains("italia")) {
+            return "it";
+        }
+        return "other";
+    }
+
+    private static String detectM3uGenre(String title, String group) {
+        String t = ((title != null ? title : "") + " " + (group != null ? group : "")).toLowerCase();
+        if (t.contains("deport") || t.contains("sport") || t.contains("futbol") || t.contains("fútbol") ||
+            t.contains("laliga") || t.contains("dazn") || t.contains("champions") || t.contains("espn") ||
+            t.contains("fox sport") || t.contains("tyc") || t.contains("nba") || t.contains("f1") ||
+            t.contains("ufc") || t.contains("wwe") || t.contains("motogp") || t.contains("directv") ||
+            t.contains("conmebol") || t.contains("ppv") || t.contains("copa")) {
+            return "sports";
+        }
+        if (t.contains("cine") || t.contains("pelicul") || t.contains("películ") || t.contains("movie") ||
+            t.contains("cinema") || t.contains("hbo") || t.contains("max") || t.contains("star ") ||
+            t.contains("warner") || t.contains("tnt") || t.contains("paramount")) {
+            return "movies";
+        }
+        if (t.contains("serie") || t.contains("series")) {
+            return "series";
+        }
+        if (t.contains("noticia") || t.contains("news") || t.contains("24h") || t.contains("24 horas") ||
+            t.contains("tn ") || t.contains("c26") || t.contains("a24") || t.contains("cnn") || t.contains("bbc")) {
+            return "news";
+        }
+        if (t.contains("kid") || t.contains("infantil") || t.contains("dibujo") || t.contains("cartoon") ||
+            t.contains("disney") || t.contains("nick") || t.contains("boomerang") || t.contains("animac") ||
+            t.contains("anime") || t.contains("toons") || t.contains("junior")) {
+            return "kids";
+        }
+        if (t.contains("music") || t.contains("música") || t.contains("musica") || t.contains("mtv") ||
+            t.contains("vh1") || t.contains("concierto") || t.contains("hit")) {
+            return "music";
+        }
+        if (t.contains("doc") || t.contains("documental") || t.contains("discovery") || t.contains("nat geo") ||
+            t.contains("history") || t.contains("animal") || t.contains("ciencia")) {
+            return "documentary";
+        }
+        return "general";
+    }
+
+    private static String detectM3uCountry(String title, String group) {
+        String t = ((title != null ? title : "") + " " + (group != null ? group : "")).toLowerCase();
+        if (t.contains("es |") || t.contains("es:") || t.contains("spain") || t.contains("españa") || t.contains("espana") || t.contains("movistar")) {
+            return "ES";
+        }
+        if (t.contains("ar:") || t.contains("arg |") || t.contains("argentina") || t.contains("buenos aires")) {
+            return "AR";
+        }
+        if (t.contains("mx:") || t.contains("mex |") || t.contains("mexico") || t.contains("méxico")) {
+            return "MX";
+        }
+        if (t.contains("cl:") || t.contains("chile")) {
+            return "CL";
+        }
+        if (t.contains("co:") || t.contains("colombia")) {
+            return "CO";
+        }
+        if (t.contains("us:") || t.contains("usa") || t.contains("united states")) {
+            return "US";
+        }
+        if (t.contains("br:") || t.contains("brasil") || t.contains("brazil")) {
+            return "BR";
+        }
+        if (t.contains("latino") || t.contains("latam") || t.contains("sudamerica") || t.contains("conmebol") || t.contains("pe:") || t.contains("uy:")) {
+            return "LATAM";
+        }
+        return "OTHER";
+    }
 
     private void renderM3uChannelsGrid(LinearLayout body, java.util.List<String[]> entries) {
         currentM3uEntries = entries;
         m3uSelectedGroup = "Todos";
+        m3uSelLanguage = "all";
+        m3uSelGenre = "all";
+        m3uSelCountry = "ALL";
         m3uSearchFilter = "";
+        m3uPageCount = 1;
+        m3uLanguageButtons.clear();
+        m3uGenreButtons.clear();
+        m3uCountryButtons.clear();
 
         // Barra de control superior (Modo Compacto/Grid, Buscar)
         LinearLayout topControls = new LinearLayout(this);
         topControls.setOrientation(LinearLayout.HORIZONTAL);
         topControls.setGravity(Gravity.CENTER_VERTICAL);
-        topControls.setPadding(0, dp(6), 0, dp(10));
+        topControls.setPadding(0, dp(6), 0, dp(8));
 
         m3uToggleModeBtn = new Button(this);
         m3uToggleModeBtn.setText(m3uCompactMode ? "📋  Modo: Lista Compacta" : "🔲  Modo: Cuadrícula");
@@ -2156,9 +2344,9 @@ public class MainActivity extends Activity {
         });
         topControls.addView(m3uToggleModeBtn);
 
-        // Campo de búsqueda en tiempo real
+        // Campo de búsqueda en tiempo real con debounce
         final android.widget.EditText searchBox = new android.widget.EditText(this);
-        searchBox.setHint("🔍  Buscar canal por nombre...");
+        searchBox.setHint("🔍  Buscar canal o género por nombre...");
         searchBox.setHintTextColor(Color.rgb(150, 160, 180));
         searchBox.setTextColor(Color.WHITE);
         searchBox.setTextSize(13);
@@ -2182,86 +2370,150 @@ public class MainActivity extends Activity {
             }
 
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                m3uSearchFilter = s != null ? s.toString().trim() : "";
-                renderM3uFilteredChannels();
+                if (m3uSearchDebounceRunnable != null) {
+                    mainHandler.removeCallbacks(m3uSearchDebounceRunnable);
+                }
+                m3uSearchDebounceRunnable = () -> {
+                    m3uSearchFilter = s != null ? s.toString().trim() : "";
+                    m3uPageCount = 1;
+                    renderM3uFilteredChannels();
+                };
+                mainHandler.postDelayed(m3uSearchDebounceRunnable, 300);
             }
 
             public void afterTextChanged(android.text.Editable s) {
             }
         });
-        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(dp(320), dp(40));
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(dp(340), dp(40));
         sbLp.setMargins(dp(14), 0, 0, 0);
         topControls.addView(searchBox, sbLp);
-
         body.addView(topControls);
 
-        // Barra horizontal de categorías (Chips extraídos del group-title)
-        java.util.LinkedHashMap<String, Integer> groups = new java.util.LinkedHashMap<>();
-        groups.put("Todos", entries.size());
-        for (String[] e : entries) {
-            String g = (e[1] != null && !e[1].trim().isEmpty()) ? e[1].trim() : "General";
-            groups.put(g, groups.containsKey(g) ? groups.get(g) + 1 : 1);
-        }
+        // 1. FILTRO DE IDIOMA
+        TextView langTitle = text("🗣️  FILTRO DE IDIOMA:", 11, Color.rgb(180, 195, 230));
+        langTitle.setTypeface(null, Typeface.BOLD);
+        langTitle.setPadding(0, dp(4), 0, dp(2));
+        body.addView(langTitle);
 
-        HorizontalScrollView catScroll = new HorizontalScrollView(this);
-        catScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout catRow = new LinearLayout(this);
-        catRow.setOrientation(LinearLayout.HORIZONTAL);
-        catRow.setPadding(0, dp(4), 0, dp(10));
+        HorizontalScrollView langScroll = new HorizontalScrollView(this);
+        langScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout langRow = new LinearLayout(this);
+        langRow.setOrientation(LinearLayout.HORIZONTAL);
+        langRow.setPadding(0, dp(2), 0, dp(6));
 
-        final java.util.List<Button> chipButtons = new java.util.ArrayList<>();
-        for (java.util.Map.Entry<String, Integer> entry : groups.entrySet()) {
-            final String grpName = entry.getKey();
-            final int grpCount = entry.getValue();
-
-            Button chip = new Button(this);
-            chip.setText(grpName + " (" + grpCount + ")");
-            chip.setTextColor(grpName.equals(m3uSelectedGroup) ? Color.WHITE : Color.rgb(180, 190, 210));
-            chip.setTextSize(12);
-            chip.setAllCaps(false);
-            chip.setFocusable(true);
-
-            GradientDrawable chipBg = new GradientDrawable();
-            chipBg.setColor(grpName.equals(m3uSelectedGroup) ? Color.rgb(90, 60, 180) : Color.rgb(30, 35, 50));
-            chipBg.setCornerRadius(dp(16));
-            chip.setBackground(chipBg);
-            chip.setPadding(dp(14), dp(4), dp(14), dp(4));
-
-            chip.setOnFocusChangeListener((v, f) -> {
-                boolean isSel = grpName.equals(m3uSelectedGroup);
-                GradientDrawable g = new GradientDrawable();
-                g.setColor(f ? Color.rgb(110, 80, 210) : (isSel ? Color.rgb(90, 60, 180) : Color.rgb(30, 35, 50)));
-                g.setCornerRadius(dp(16));
-                if (f)
-                    g.setStroke(dp(2), Color.WHITE);
-                chip.setBackground(g);
-                chip.setTextColor(Color.WHITE);
-            });
-
-            chip.setOnClickListener(v -> {
-                m3uSelectedGroup = grpName;
-                for (Button cb : chipButtons) {
-                    boolean isSel = cb == chip;
-                    GradientDrawable g = new GradientDrawable();
-                    g.setColor(isSel ? Color.rgb(90, 60, 180) : Color.rgb(30, 35, 50));
-                    g.setCornerRadius(dp(16));
-                    cb.setBackground(g);
-                    cb.setTextColor(isSel ? Color.WHITE : Color.rgb(180, 190, 210));
-                }
+        String[][] langOptions = new String[][] {
+            { "all", "⭐ Todos los idiomas" },
+            { "es", "🇪🇸 Español / Latino" },
+            { "en", "🇬🇧 Inglés" },
+            { "pt", "🇧🇷 Portugués" },
+            { "fr", "🇫🇷 Francés" },
+            { "it", "🇮🇹 Italiano" },
+            { "other", "🌍 Otros" }
+        };
+        for (String[] opt : langOptions) {
+            final String code = opt[0];
+            final String label = opt[1];
+            Button b = createM3uFilterChip(label, code.equals(m3uSelLanguage), Color.rgb(30, 110, 190));
+            b.setOnClickListener(v -> {
+                m3uSelLanguage = code;
+                m3uPageCount = 1;
+                updateChipButtonStates(m3uLanguageButtons, b, Color.rgb(30, 110, 190));
                 renderM3uFilteredChannels();
             });
-
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, dp(34));
-            clp.setMargins(0, 0, dp(8), 0);
-            catRow.addView(chip, clp);
-            chipButtons.add(chip);
+            m3uLanguageButtons.add(b);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(32));
+            lp.setMargins(0, 0, dp(6), 0);
+            langRow.addView(b, lp);
         }
-        catScroll.addView(catRow);
-        body.addView(catScroll);
+        langScroll.addView(langRow);
+        body.addView(langScroll);
+
+        // 2. FILTRO DE GÉNERO
+        TextView genreTitle = text("🎭  FILTRO DE GÉNERO:", 11, Color.rgb(180, 195, 230));
+        genreTitle.setTypeface(null, Typeface.BOLD);
+        genreTitle.setPadding(0, dp(2), 0, dp(2));
+        body.addView(genreTitle);
+
+        HorizontalScrollView genreScroll = new HorizontalScrollView(this);
+        genreScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout genreRow = new LinearLayout(this);
+        genreRow.setOrientation(LinearLayout.HORIZONTAL);
+        genreRow.setPadding(0, dp(2), 0, dp(6));
+
+        String[][] genreOptions = new String[][] {
+            { "all", "⭐ Todos los géneros" },
+            { "sports", "⚽ Deportes & Fútbol" },
+            { "movies", "🎬 Cine & Películas" },
+            { "series", "🍿 Series" },
+            { "news", "📰 Noticias" },
+            { "kids", "🧸 Infantil" },
+            { "music", "🎵 Música" },
+            { "documentary", "🦁 Documentales" },
+            { "general", "📺 General / Variedades" }
+        };
+        for (String[] opt : genreOptions) {
+            final String code = opt[0];
+            final String label = opt[1];
+            Button b = createM3uFilterChip(label, code.equals(m3uSelGenre), Color.rgb(110, 50, 180));
+            b.setOnClickListener(v -> {
+                m3uSelGenre = code;
+                m3uPageCount = 1;
+                updateChipButtonStates(m3uGenreButtons, b, Color.rgb(110, 50, 180));
+                renderM3uFilteredChannels();
+            });
+            m3uGenreButtons.add(b);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(32));
+            lp.setMargins(0, 0, dp(6), 0);
+            genreRow.addView(b, lp);
+        }
+        genreScroll.addView(genreRow);
+        body.addView(genreScroll);
+
+        // 3. FILTRO DE PAÍS / REGIÓN
+        TextView countryTitle = text("🌐  FILTRO DE PAÍS / REGIÓN:", 11, Color.rgb(180, 195, 230));
+        countryTitle.setTypeface(null, Typeface.BOLD);
+        countryTitle.setPadding(0, dp(2), 0, dp(2));
+        body.addView(countryTitle);
+
+        HorizontalScrollView countryScroll = new HorizontalScrollView(this);
+        countryScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout countryRow = new LinearLayout(this);
+        countryRow.setOrientation(LinearLayout.HORIZONTAL);
+        countryRow.setPadding(0, dp(2), 0, dp(6));
+
+        String[][] countryOptions = new String[][] {
+            { "ALL", "⭐ Todos los países" },
+            { "ES", "🇪🇸 España" },
+            { "AR", "🇦🇷 Argentina" },
+            { "MX", "🇲🇽 México" },
+            { "CL", "🇨🇱 Chile" },
+            { "CO", "🇨🇴 Colombia" },
+            { "US", "🇺🇸 Estados Unidos" },
+            { "BR", "🇧🇷 Brasil" },
+            { "LATAM", "🌎 Sudamérica / Latino" },
+            { "OTHER", "🌍 Internacional" }
+        };
+        for (String[] opt : countryOptions) {
+            final String code = opt[0];
+            final String label = opt[1];
+            Button b = createM3uFilterChip(label, code.equals(m3uSelCountry), Color.rgb(20, 130, 90));
+            b.setOnClickListener(v -> {
+                m3uSelCountry = code;
+                m3uPageCount = 1;
+                updateChipButtonStates(m3uCountryButtons, b, Color.rgb(20, 130, 90));
+                renderM3uFilteredChannels();
+            });
+            m3uCountryButtons.add(b);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(32));
+            lp.setMargins(0, 0, dp(6), 0);
+            countryRow.addView(b, lp);
+        }
+        countryScroll.addView(countryRow);
+        body.addView(countryScroll);
 
         // Contador de canales
         m3uCountLabel = text("", 13, Color.rgb(245, 197, 66));
-        m3uCountLabel.setPadding(0, dp(4), 0, dp(8));
+        m3uCountLabel.setPadding(0, dp(6), 0, dp(8));
         body.addView(m3uCountLabel);
 
         // Contenedor dinámico de canales
@@ -2272,6 +2524,47 @@ public class MainActivity extends Activity {
         renderM3uFilteredChannels();
     }
 
+    private Button createM3uFilterChip(String label, boolean selected, int activeColor) {
+        Button chip = new Button(this);
+        chip.setText(label);
+        chip.setTextColor(selected ? Color.WHITE : Color.rgb(180, 190, 210));
+        chip.setTextSize(11);
+        chip.setAllCaps(false);
+        chip.setFocusable(true);
+        chip.setPadding(dp(12), dp(2), dp(12), dp(2));
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(selected ? activeColor : Color.rgb(24, 28, 40));
+        bg.setCornerRadius(dp(16));
+        bg.setStroke(dp(1), selected ? Color.WHITE : Color.rgb(45, 52, 70));
+        chip.setBackground(bg);
+
+        chip.setOnFocusChangeListener((v, f) -> {
+            GradientDrawable g = new GradientDrawable();
+            boolean isCur = chip.getTag() != null ? Boolean.TRUE.equals(chip.getTag()) : false;
+            g.setColor(f ? Color.rgb(50, 70, 105) : (isCur ? activeColor : Color.rgb(24, 28, 40)));
+            g.setCornerRadius(dp(16));
+            g.setStroke(dp(f ? 2 : 1), f ? Color.WHITE : (isCur ? Color.WHITE : Color.rgb(45, 52, 70)));
+            chip.setBackground(g);
+            chip.setTextColor(Color.WHITE);
+        });
+        chip.setTag(selected);
+        return chip;
+    }
+
+    private void updateChipButtonStates(java.util.List<Button> buttons, Button selectedBtn, int activeColor) {
+        for (Button b : buttons) {
+            boolean isSel = b == selectedBtn;
+            b.setTag(isSel);
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(isSel ? activeColor : Color.rgb(24, 28, 40));
+            g.setCornerRadius(dp(16));
+            g.setStroke(dp(1), isSel ? Color.WHITE : Color.rgb(45, 52, 70));
+            b.setBackground(g);
+            b.setTextColor(isSel ? Color.WHITE : Color.rgb(180, 190, 210));
+        }
+    }
+
     private void renderM3uFilteredChannels() {
         if (m3uChannelsContainer == null)
             return;
@@ -2279,22 +2572,49 @@ public class MainActivity extends Activity {
 
         java.util.List<String[]> filtered = new java.util.ArrayList<>();
         String q = (m3uSearchFilter != null) ? m3uSearchFilter.toLowerCase() : "";
+
         for (String[] e : currentM3uEntries) {
             String title = e[0] != null ? e[0] : "";
             String group = e[1] != null ? e[1] : "General";
 
+            // 1. Filtro Idioma
+            if (!"all".equals(m3uSelLanguage)) {
+                String lang = detectM3uLanguage(title, group);
+                if (!lang.equals(m3uSelLanguage))
+                    continue;
+            }
+            // 2. Filtro Género
+            if (!"all".equals(m3uSelGenre)) {
+                String genre = detectM3uGenre(title, group);
+                if (!genre.equals(m3uSelGenre))
+                    continue;
+            }
+            // 3. Filtro País
+            if (!"ALL".equals(m3uSelCountry)) {
+                String country = detectM3uCountry(title, group);
+                if (!country.equals(m3uSelCountry))
+                    continue;
+            }
+            // 4. Filtro Grupo
             if (!"Todos".equals(m3uSelectedGroup) && !group.equalsIgnoreCase(m3uSelectedGroup)) {
                 continue;
             }
+            // 5. Búsqueda por texto
             if (!q.isEmpty() && !title.toLowerCase().contains(q) && !group.toLowerCase().contains(q)) {
                 continue;
             }
             filtered.add(e);
         }
 
+        final int totalAvailable = filtered.size();
+        final int PAGE_SIZE = 60;
+        final int limit = Math.min(totalAvailable, m3uPageCount * PAGE_SIZE);
+
         if (m3uCountLabel != null) {
-            m3uCountLabel.setText("Mostrando " + filtered.size() + " de " + currentM3uEntries.size()
-                    + " canales" + (!"Todos".equals(m3uSelectedGroup) ? " · Categoría: " + m3uSelectedGroup : "")
+            m3uCountLabel.setText("Mostrando " + limit + " de " + totalAvailable
+                    + " canales" + (!"all".equals(m3uSelLanguage) ? " · Idioma: " + m3uSelLanguage.toUpperCase() : "")
+                    + (!"all".equals(m3uSelGenre) ? " · Género: " + m3uSelGenre : "")
+                    + (!"ALL".equals(m3uSelCountry) ? " · País: " + m3uSelCountry : "")
                     + (!q.isEmpty() ? " · Búsqueda: '" + q + "'" : ""));
         }
 
@@ -2307,13 +2627,12 @@ public class MainActivity extends Activity {
 
         if (m3uCompactMode) {
             // MODO LISTA COMPACTA CON ENLACE SECUENCIAL DE FOCO (CERO SALTOS)
-            final int count = filtered.size();
-            final int[] viewIds = new int[count];
-            for (int i = 0; i < count; i++) {
+            final int[] viewIds = new int[limit];
+            for (int i = 0; i < limit; i++) {
                 viewIds[i] = View.generateViewId();
             }
 
-            for (int i = 0; i < count; i++) {
+            for (int i = 0; i < limit; i++) {
                 final String[] e = filtered.get(i);
                 final String chTitle = e[0];
                 final String chGroup = e[1];
@@ -2328,12 +2647,10 @@ public class MainActivity extends Activity {
                 row.setFocusable(true);
                 row.setClickable(true);
 
-                // Enlace secuencial de foco para que el D-Pad baje y suba sin retroceder ni
-                // saltar
                 if (i > 0) {
                     row.setNextFocusUpId(viewIds[i - 1]);
                 }
-                if (i < count - 1) {
+                if (i < limit - 1) {
                     row.setNextFocusDownId(viewIds[i + 1]);
                 }
 
@@ -2404,7 +2721,7 @@ public class MainActivity extends Activity {
             DisplayMetrics dm = getResources().getDisplayMetrics();
             int cardW = Math.max(dp(280), (dm.widthPixels - dp(180)) / 2);
 
-            for (int i = 0; i < filtered.size(); i++) {
+            for (int i = 0; i < limit; i++) {
                 final String[] e = filtered.get(i);
                 final String chTitle = e[0];
                 final String chGroup = e[1];
@@ -2477,6 +2794,37 @@ public class MainActivity extends Activity {
                 grid.addView(card);
             }
         }
+
+        // Botón Cargar Más Canales si hay más canales disponibles
+        if (limit < totalAvailable) {
+            Button loadMore = new Button(this);
+            loadMore.setText("⬇  Cargar más canales (+60) · Quedan " + (totalAvailable - limit) + " canales");
+            loadMore.setTextColor(Color.WHITE);
+            loadMore.setTextSize(13);
+            loadMore.setTypeface(null, Typeface.BOLD);
+            loadMore.setAllCaps(false);
+            loadMore.setFocusable(true);
+            loadMore.setPadding(dp(18), dp(10), dp(18), dp(10));
+            GradientDrawable lmb = new GradientDrawable();
+            lmb.setColor(Color.rgb(40, 60, 100));
+            lmb.setCornerRadius(dp(8));
+            lmb.setStroke(dp(1), Color.rgb(80, 120, 190));
+            loadMore.setBackground(lmb);
+            loadMore.setOnFocusChangeListener((v, f) -> {
+                GradientDrawable g = new GradientDrawable();
+                g.setColor(f ? Color.rgb(60, 90, 150) : Color.rgb(40, 60, 100));
+                g.setCornerRadius(dp(8));
+                g.setStroke(dp(f ? 2 : 1), f ? Color.WHITE : Color.rgb(80, 120, 190));
+                loadMore.setBackground(g);
+            });
+            loadMore.setOnClickListener(v -> {
+                m3uPageCount++;
+                renderM3uFilteredChannels();
+            });
+            LinearLayout.LayoutParams lmp = new LinearLayout.LayoutParams(-1, dp(46));
+            lmp.setMargins(0, dp(12), 0, dp(24));
+            m3uChannelsContainer.addView(loadMore, lmp);
+        }
     }
 
     private void showM3uList(String name, String sourceUrl, boolean allowPlay) {
@@ -2503,7 +2851,7 @@ public class MainActivity extends Activity {
                         new java.io.InputStreamReader(c.getInputStream(), "UTF-8"))) {
                     String line, title = null, group = "";
                     int scanned = 0;
-                    while ((line = r.readLine()) != null && scanned++ < 100000 && entries.size() < 3000) {
+                    while ((line = r.readLine()) != null && scanned++ < 120000 && entries.size() < 6000) {
                         line = line.trim();
                         if (line.startsWith("#EXTINF")) {
                             int comma = line.lastIndexOf(',');
@@ -2529,7 +2877,7 @@ public class MainActivity extends Activity {
                 } finally {
                     c.disconnect();
                 }
-            } catch (Exception ex) {
+            } catch (Throwable ex) {
                 failure = ex.getClass().getSimpleName() + ": " + ex.getMessage();
             }
             final String error = failure;
@@ -2550,6 +2898,9 @@ public class MainActivity extends Activity {
 
     private String iptvSelCountry = "ALL";
     private String iptvSelCategory = "all";
+    private String iptvSelLanguage = "all";
+    private int iptvPageCount = 1;
+    private Runnable iptvSearchDebounceRunnable = null;
     private String iptvSearchQuery = "";
     private boolean iptvCompactMode = true;
     private java.util.List<LiveTvEngine.IptvOrgChannel> iptvCatalogList = null;
@@ -2557,19 +2908,25 @@ public class MainActivity extends Activity {
     private LinearLayout iptvCategoriesRow = null;
     private TextView iptvSummaryCountLabel = null;
     private Button iptvToggleViewBtn = null;
+    private java.util.List<Button> iptvLanguageButtons = new java.util.ArrayList<>();
     private java.util.List<Button> iptvCountryButtons = new java.util.ArrayList<>();
     private java.util.List<Button> iptvCategoryButtons = new java.util.ArrayList<>();
 
     private void showIptvOrgExplorer() {
         page = "iptv_explorer";
         LinearLayout body = newPage("TV Mundial", "IPTV-org Mundial",
-                "Filtros combinables de País y Categoría con canales oficiales y logos en vivo.");
+                "Filtros combinables de Idioma, País y Género con canales oficiales y logos en vivo.");
         item("←  Volver a menú principal de TV", body, this::showLiveTvStudio);
 
         iptvCatalogList = LiveTvEngine.loadIptvOrgCatalog(this);
         iptvSelCountry = "ALL";
         iptvSelCategory = "all";
+        iptvSelLanguage = "all";
         iptvSearchQuery = "";
+        iptvPageCount = 1;
+        iptvLanguageButtons.clear();
+        iptvCountryButtons.clear();
+        iptvCategoryButtons.clear();
 
         // 1. Barra de controles superiores (Modo de vista + Buscador)
         LinearLayout topControls = new LinearLayout(this);
@@ -2628,8 +2985,15 @@ public class MainActivity extends Activity {
             }
 
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                iptvSearchQuery = s != null ? s.toString().trim() : "";
-                renderIptvFilteredChannels();
+                if (iptvSearchDebounceRunnable != null) {
+                    mainHandler.removeCallbacks(iptvSearchDebounceRunnable);
+                }
+                iptvSearchDebounceRunnable = () -> {
+                    iptvSearchQuery = s != null ? s.toString().trim() : "";
+                    iptvPageCount = 1;
+                    renderIptvFilteredChannels();
+                };
+                mainHandler.postDelayed(iptvSearchDebounceRunnable, 300);
             }
 
             public void afterTextChanged(android.text.Editable s) {
@@ -2640,8 +3004,61 @@ public class MainActivity extends Activity {
         topControls.addView(searchBox, sbLp);
         body.addView(topControls);
 
-        // 2. Fila 1 de Países (HorizontalScrollView)
-        TextView countryLabel = text("🌍 SELECCIONA PAÍS:", 12, Color.rgb(180, 190, 220));
+        // 2. Fila 1: IDIOMA
+        TextView langLabel = text("🗣️  SELECCIONA IDIOMA:", 12, Color.rgb(180, 190, 220));
+        langLabel.setTypeface(null, Typeface.BOLD);
+        langLabel.setPadding(0, dp(4), 0, dp(4));
+        body.addView(langLabel);
+
+        HorizontalScrollView langScroll = new HorizontalScrollView(this);
+        langScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout langRow = new LinearLayout(this);
+        langRow.setOrientation(LinearLayout.HORIZONTAL);
+        langRow.setPadding(0, dp(2), 0, dp(8));
+
+        String[][] langOptions = new String[][] {
+            { "all", "⭐ Todos los idiomas" },
+            { "es", "🇪🇸 Español / Latino" },
+            { "en", "🇬🇧 Inglés" },
+            { "pt", "🇧🇷 Portugués" },
+            { "fr", "🇫🇷 Francés" },
+            { "it", "🇮🇹 Italiano" },
+            { "de", "🇩🇪 Alemán" },
+            { "other", "🌍 Otros" }
+        };
+        for (String[] opt : langOptions) {
+            final String lCode = opt[0];
+            final String lLabel = opt[1];
+            Button lBtn = createCategoryChip(lCode, lLabel);
+            boolean isCur = lCode.equals(iptvSelLanguage);
+            GradientDrawable lbg = new GradientDrawable();
+            lbg.setColor(isCur ? Color.rgb(30, 120, 210) : Color.rgb(26, 32, 46));
+            lbg.setCornerRadius(dp(16));
+            lBtn.setBackground(lbg);
+            lBtn.setTextColor(isCur ? Color.WHITE : Color.rgb(180, 190, 210));
+            lBtn.setOnClickListener(v -> {
+                iptvSelLanguage = lCode;
+                iptvPageCount = 1;
+                for (Button b : iptvLanguageButtons) {
+                    boolean isSel = b == lBtn;
+                    GradientDrawable g = new GradientDrawable();
+                    g.setColor(isSel ? Color.rgb(30, 120, 210) : Color.rgb(26, 32, 46));
+                    g.setCornerRadius(dp(16));
+                    b.setBackground(g);
+                    b.setTextColor(isSel ? Color.WHITE : Color.rgb(180, 190, 210));
+                }
+                renderIptvFilteredChannels();
+            });
+            iptvLanguageButtons.add(lBtn);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, dp(34));
+            llp.setMargins(0, 0, dp(8), 0);
+            langRow.addView(lBtn, llp);
+        }
+        langScroll.addView(langRow);
+        body.addView(langScroll);
+
+        // 3. Fila 2 de Países (HorizontalScrollView)
+        TextView countryLabel = text("🌍  SELECCIONA PAÍS:", 12, Color.rgb(180, 190, 220));
         countryLabel.setTypeface(null, Typeface.BOLD);
         countryLabel.setPadding(0, dp(4), 0, dp(4));
         body.addView(countryLabel);
@@ -2711,6 +3128,7 @@ public class MainActivity extends Activity {
 
             cBtn.setOnClickListener(v -> {
                 iptvSelCountry = cCode;
+                iptvPageCount = 1;
                 for (Button b : iptvCountryButtons) {
                     boolean isSel = b == cBtn;
                     GradientDrawable g = new GradientDrawable();
@@ -2731,8 +3149,8 @@ public class MainActivity extends Activity {
         countryScroll.addView(countryRow);
         body.addView(countryScroll);
 
-        // 3. Fila 2 de Categorías dinámicas (HorizontalScrollView)
-        TextView catLabel = text("🏷️ CATEGORÍA / GÉNERO (SOLO LAS DISPONIBLES PARA EL PAÍS SELECCIONADO):", 12,
+        // 4. Fila 3 de Categorías / Géneros dinámicos (HorizontalScrollView)
+        TextView catLabel = text("🏷️  GÉNERO / CATEGORÍA (SOLO LAS DISPONIBLES PARA EL PAÍS SELECCIONADO):", 12,
                 Color.rgb(180, 190, 220));
         catLabel.setTypeface(null, Typeface.BOLD);
         catLabel.setPadding(0, dp(4), 0, dp(4));
@@ -2746,12 +3164,12 @@ public class MainActivity extends Activity {
         catScroll.addView(iptvCategoriesRow);
         body.addView(catScroll);
 
-        // 4. Contador de resultados
+        // 5. Contador de resultados
         iptvSummaryCountLabel = text("", 13, Color.rgb(245, 197, 66));
         iptvSummaryCountLabel.setPadding(0, dp(4), 0, dp(8));
         body.addView(iptvSummaryCountLabel);
 
-        // 5. Contenedor de canales
+        // 6. Contenedor de canales
         iptvChannelsContainer = new LinearLayout(this);
         iptvChannelsContainer.setOrientation(LinearLayout.VERTICAL);
         body.addView(iptvChannelsContainer);
@@ -2854,6 +3272,10 @@ public class MainActivity extends Activity {
         String q = (iptvSearchQuery != null) ? iptvSearchQuery.toLowerCase() : "";
 
         for (LiveTvEngine.IptvOrgChannel ch : iptvCatalogList) {
+            // Filtro por Idioma
+            if (!"all".equals(iptvSelLanguage) && !ch.getLanguageCode().equals(iptvSelLanguage)) {
+                continue;
+            }
             // Filtro por País
             if (!"ALL".equals(iptvSelCountry) && !ch.country.equalsIgnoreCase(iptvSelCountry)) {
                 continue;
@@ -2870,6 +3292,10 @@ public class MainActivity extends Activity {
             filtered.add(ch);
         }
 
+        final int totalAvailable = filtered.size();
+        final int PAGE_SIZE = 60;
+        final int limit = Math.min(totalAvailable, iptvPageCount * PAGE_SIZE);
+
         String catDisplay = "all".equals(iptvSelCategory) ? "Todas las categorías"
                 : LiveTvEngine.CATEGORY_LABELS.get(iptvSelCategory);
         if (catDisplay == null)
@@ -2877,7 +3303,9 @@ public class MainActivity extends Activity {
         String countryDisplay = "ALL".equals(iptvSelCountry) ? "Todos los países" : iptvSelCountry;
 
         if (iptvSummaryCountLabel != null) {
-            iptvSummaryCountLabel.setText("Mostrando " + filtered.size() + " canales · País: " + countryDisplay
+            iptvSummaryCountLabel.setText("Mostrando " + limit + " de " + totalAvailable + " canales"
+                    + (!"all".equals(iptvSelLanguage) ? " · Idioma: " + iptvSelLanguage.toUpperCase() : "")
+                    + " · País: " + countryDisplay
                     + " · Categoría: " + catDisplay
                     + (!q.isEmpty() ? " · Búsqueda: '" + q + "'" : ""));
         }
@@ -2891,13 +3319,12 @@ public class MainActivity extends Activity {
 
         if (iptvCompactMode) {
             // MODO LISTA COMPACTA CON ENLACE SECUENCIAL DE FOCO (CERO SALTOS)
-            final int count = filtered.size();
-            final int[] viewIds = new int[count];
-            for (int i = 0; i < count; i++) {
+            final int[] viewIds = new int[limit];
+            for (int i = 0; i < limit; i++) {
                 viewIds[i] = android.view.View.generateViewId();
             }
 
-            for (int i = 0; i < count; i++) {
+            for (int i = 0; i < limit; i++) {
                 final LiveTvEngine.IptvOrgChannel ch = filtered.get(i);
                 final int chNum = i + 1;
 
@@ -2911,7 +3338,7 @@ public class MainActivity extends Activity {
 
                 if (i > 0)
                     row.setNextFocusUpId(viewIds[i - 1]);
-                if (i < count - 1)
+                if (i < limit - 1)
                     row.setNextFocusDownId(viewIds[i + 1]);
 
                 GradientDrawable rowBg = new GradientDrawable();
@@ -3003,7 +3430,8 @@ public class MainActivity extends Activity {
             DisplayMetrics dm = getResources().getDisplayMetrics();
             int cardW = Math.max(dp(280), (dm.widthPixels - dp(180)) / 2);
 
-            for (LiveTvEngine.IptvOrgChannel ch : filtered) {
+            for (int i = 0; i < limit; i++) {
+                final LiveTvEngine.IptvOrgChannel ch = filtered.get(i);
                 LinearLayout card = new LinearLayout(this);
                 card.setOrientation(LinearLayout.HORIZONTAL);
                 card.setGravity(Gravity.CENTER_VERTICAL);
@@ -3078,6 +3506,37 @@ public class MainActivity extends Activity {
 
                 grid.addView(card);
             }
+        }
+
+        // Botón Cargar Más Canales
+        if (limit < totalAvailable) {
+            Button loadMore = new Button(this);
+            loadMore.setText("⬇  Cargar más canales (+60) · Quedan " + (totalAvailable - limit) + " canales");
+            loadMore.setTextColor(Color.WHITE);
+            loadMore.setTextSize(13);
+            loadMore.setTypeface(null, Typeface.BOLD);
+            loadMore.setAllCaps(false);
+            loadMore.setFocusable(true);
+            loadMore.setPadding(dp(18), dp(10), dp(18), dp(10));
+            GradientDrawable lmb = new GradientDrawable();
+            lmb.setColor(Color.rgb(40, 60, 100));
+            lmb.setCornerRadius(dp(8));
+            lmb.setStroke(dp(1), Color.rgb(80, 120, 190));
+            loadMore.setBackground(lmb);
+            loadMore.setOnFocusChangeListener((v, f) -> {
+                GradientDrawable g = new GradientDrawable();
+                g.setColor(f ? Color.rgb(60, 90, 150) : Color.rgb(40, 60, 100));
+                g.setCornerRadius(dp(8));
+                g.setStroke(dp(f ? 2 : 1), f ? Color.WHITE : Color.rgb(80, 120, 190));
+                loadMore.setBackground(g);
+            });
+            loadMore.setOnClickListener(v -> {
+                iptvPageCount++;
+                renderIptvFilteredChannels();
+            });
+            LinearLayout.LayoutParams lmp = new LinearLayout.LayoutParams(-1, dp(46));
+            lmp.setMargins(0, dp(12), 0, dp(24));
+            iptvChannelsContainer.addView(loadMore, lmp);
         }
     }
 
@@ -11010,6 +11469,22 @@ public class MainActivity extends Activity {
 
     @Override
     public void onCreate(Bundle state) {
+        Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
+            android.util.Log.e("LeoTV_CRASH_GUARD", "Unhandled exception in thread: " + (thread != null ? thread.getName() : "unknown"), throwable);
+            if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+                // Background thread error: do NOT terminate the app process
+                return;
+            }
+            mainHandler.post(() -> {
+                try {
+                    Toast.makeText(MainActivity.this, "Leo TV: señal o búsqueda restablecida.", Toast.LENGTH_SHORT).show();
+                    if (!"home".equals(page)) {
+                        home();
+                    }
+                } catch (Throwable ignored) {
+                }
+            });
+        });
         super.onCreate(state);
         try {
             setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
