@@ -1,14 +1,20 @@
 package ar.appvideo.player;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -22,10 +28,13 @@ import androidx.core.content.FileProvider;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Locale;
 
 public class AppUpdater {
 
@@ -299,7 +308,10 @@ public class AppUpdater {
                             break;
                         }
 
-                        int length = dConn.getContentLength();
+                        final int length = dConn.getContentLength();
+                        if (length <= 0) {
+                            act.runOnUiThread(() -> bar.setIndeterminate(true));
+                        }
                         InputStream in = dConn.getInputStream();
 
                         File cacheDir = act.getExternalCacheDir();
@@ -310,49 +322,67 @@ public class AppUpdater {
                             apkFile.delete();
 
                         FileOutputStream fos = new FileOutputStream(apkFile);
-                        byte[] buffer = new byte[8192];
+                        byte[] buffer = new byte[16384];
                         long total = 0;
+                        long lastUiUpdate = 0;
                         int count;
                         while ((count = in.read(buffer)) != -1) {
                             total += count;
                             fos.write(buffer, 0, count);
-                            if (length > 0) {
-                                final int pct = (int) ((total * 100) / length);
+                            long now = System.currentTimeMillis();
+                            if (now - lastUiUpdate >= 120 || (length > 0 && total >= length)) {
+                                lastUiUpdate = now;
                                 final long currentTotal = total;
-                                act.runOnUiThread(() -> {
-                                    bar.setProgress(pct);
-                                    progressText.setText("Descargando: " + pct + "% (" + (currentTotal / (1024 * 1024))
-                                            + " MB / " + (length / (1024 * 1024)) + " MB)");
-                                });
+                                final double curMb = currentTotal / (1024.0 * 1024.0);
+                                if (length > 0) {
+                                    final int pct = (int) Math.min(100, (currentTotal * 100L) / length);
+                                    final double totMb = length / (1024.0 * 1024.0);
+                                    act.runOnUiThread(() -> {
+                                        bar.setIndeterminate(false);
+                                        bar.setProgress(pct);
+                                        progressText.setText(String.format(Locale.US,
+                                                "Descargando: %d%% (%.1f MB / %.1f MB)", pct, curMb, totMb));
+                                    });
+                                } else {
+                                    act.runOnUiThread(() -> progressText.setText(String.format(Locale.US,
+                                            "Descargando: %.1f MB...", curMb)));
+                                }
                             }
                         }
                         fos.flush();
                         fos.close();
                         in.close();
 
-                        act.runOnUiThread(() -> {
-                            bar.setProgress(100);
-                            progressText.setText("¡Descarga completa! Abriendo instalador...");
-                            dialog.dismiss();
+                        // Validar integridad y versión del APK antes de iniciar la instalación
+                        String validationError = validateDownloadedApk(act, apkFile);
+                        if (validationError != null) {
+                            act.runOnUiThread(() -> {
+                                bar.setIndeterminate(false);
+                                progressText.setText("⚠️ " + validationError);
+                                btnUpdate.setEnabled(true);
+                                btnLater.setEnabled(true);
+                            });
+                            return;
+                        }
 
-                            // Lanzar instalador del sistema con FileProvider
-                            try {
-                                Uri apkUri = FileProvider.getUriForFile(
-                                        act,
-                                        act.getPackageName() + ".fileprovider",
-                                        apkFile);
-                                Intent installIntent = new Intent(Intent.ACTION_VIEW);
-                                installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
-                                installIntent.setFlags(
-                                        Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                                act.startActivity(installIntent);
-                            } catch (Exception ex) {
-                                Toast.makeText(act, "Error al iniciar instalador: " + ex.getMessage(),
-                                        Toast.LENGTH_LONG).show();
+                        act.runOnUiThread(() -> {
+                            bar.setIndeterminate(false);
+                            bar.setProgress(100);
+                            progressText.setText("¡Descarga completa! Preparando instalador...");
+
+                            if (!ensureInstallPermission(act)) {
+                                progressText.setText("Habilitá 'Instalar apps desconocidas' para Leo TV y volvé a tocar Actualizar.");
+                                btnUpdate.setEnabled(true);
+                                btnLater.setEnabled(true);
+                                return;
                             }
+
+                            dialog.dismiss();
+                            installApkModern(act, apkFile);
                         });
                     } catch (Exception ex) {
                         act.runOnUiThread(() -> {
+                            bar.setIndeterminate(false);
                             progressText.setText("Error en la descarga: " + ex.getMessage());
                             btnUpdate.setEnabled(true);
                             btnLater.setEnabled(true);
@@ -366,5 +396,129 @@ public class AppUpdater {
             dialog.show();
             btnUpdate.requestFocus();
         });
+    }
+
+    private static String validateDownloadedApk(Context ctx, File apkFile) {
+        if (apkFile == null || !apkFile.exists() || apkFile.length() < 100_000) {
+            return "El archivo descargado está incompleto o dañado.";
+        }
+        try {
+            PackageManager pm = ctx.getPackageManager();
+            PackageInfo pkgInfo = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), 0);
+            if (pkgInfo == null) {
+                return "No se pudo leer el paquete APK descargado.";
+            }
+            if (!ctx.getPackageName().equals(pkgInfo.packageName)) {
+                return "El paquete descargado no corresponde a Leo TV (" + pkgInfo.packageName + ").";
+            }
+            int installedCode = getCurrentVersionCode(ctx);
+            if (pkgInfo.versionCode <= installedCode) {
+                return "La APK no es más reciente que la versión instalada (v" + pkgInfo.versionName + ").";
+            }
+            return null;
+        } catch (Exception e) {
+            return null; // Permitir continuar si algún TV Box restringe getPackageArchiveInfo
+        }
+    }
+
+    private static boolean ensureInstallPermission(Activity act) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                if (!act.getPackageManager().canRequestPackageInstalls()) {
+                    Toast.makeText(act,
+                            "Permití instalar actualizaciones para Leo TV y volvé atrás.",
+                            Toast.LENGTH_LONG).show();
+                    try {
+                        Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:" + act.getPackageName()));
+                        permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        act.startActivity(permIntent);
+                    } catch (Exception fallbackEx) {
+                        try {
+                            Intent secIntent = new Intent(Settings.ACTION_SECURITY_SETTINGS);
+                            secIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            act.startActivity(secIntent);
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    return false;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return true;
+    }
+
+    private static void installApkModern(final Activity act, final File apkFile) {
+        new Thread(() -> {
+            PackageInstaller.Session session = null;
+            int sessionId = -1;
+            PackageInstaller installer = act.getPackageManager().getPackageInstaller();
+            try {
+                PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
+                        PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                params.setAppPackageName(act.getPackageName());
+                params.setSize(apkFile.length());
+
+                sessionId = installer.createSession(params);
+                session = installer.openSession(sessionId);
+
+                try (InputStream in = new FileInputStream(apkFile);
+                     OutputStream out = session.openWrite("base.apk", 0, apkFile.length())) {
+                    byte[] buf = new byte[65536];
+                    int r;
+                    while ((r = in.read(buf)) != -1) {
+                        out.write(buf, 0, r);
+                    }
+                    session.fsync(out);
+                }
+
+                Intent callbackIntent = new Intent(act, UpdateInstallReceiver.class);
+                callbackIntent.setAction(UpdateInstallReceiver.ACTION_INSTALL_RESULT);
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                if (Build.VERSION.SDK_INT >= 31) {
+                    flags |= PendingIntent.FLAG_MUTABLE;
+                }
+                PendingIntent pi = PendingIntent.getBroadcast(act, sessionId, callbackIntent, flags);
+                session.commit(pi.getIntentSender());
+                session.close();
+                session = null;
+            } catch (Exception e) {
+                if (session != null) {
+                    try {
+                        session.abandon();
+                    } catch (Exception ignored) {
+                    }
+                    try {
+                        session.close();
+                    } catch (Exception ignored) {
+                    }
+                } else if (sessionId >= 0) {
+                    try {
+                        installer.abandonSession(sessionId);
+                    } catch (Exception ignored) {
+                    }
+                }
+                // Fallback clásico con FileProvider si PackageInstaller falla en algún TV Box
+                act.runOnUiThread(() -> installApkLegacyFileProvider(act, apkFile));
+            }
+        }, "LeoTV-PackageInstaller").start();
+    }
+
+    private static void installApkLegacyFileProvider(Activity act, File apkFile) {
+        try {
+            Uri apkUri = FileProvider.getUriForFile(
+                    act,
+                    act.getPackageName() + ".fileprovider",
+                    apkFile);
+            Intent installIntent = new Intent(Intent.ACTION_VIEW);
+            installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+            installIntent.setFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            act.startActivity(installIntent);
+        } catch (Exception ex) {
+            Toast.makeText(act, "Error al iniciar instalador: " + ex.getMessage(),
+                    Toast.LENGTH_LONG).show();
+        }
     }
 }

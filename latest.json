@@ -1,7 +1,7 @@
 {
-  "versionCode": 68,
-  "versionName": "0.66.0",
-  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.66.0.apk",
-  "changelog": "• Nueva pantalla dedicada 'Mis Descargas' (Modo Offline): sección accesible desde la barra lateral con escaneo automático de almacenamiento interno y USB, listado con tamaño y fecha, reproducción directa sin conexión y opción de eliminar contenidos descargados\n• Zapping televisivo profesional con OSD flotante en pantalla completa: al cambiar de canal en vivo (D-pad Arriba / Abajo o botones de canal), se muestra un banner superior estilo decodificador con número de canal en dos dígitos (CH 01), logo de la señal, insignia de calidad (FHD/HD), título del programa en vivo actual y el próximo evento en la grilla EPG\n• Animaciones fluidas de entrada y salida automática (3.5 segundos) para una experiencia de TV ágil y sin interrupciones",
+  "versionCode": 69,
+  "versionName": "0.67.0",
+  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.67.0.apk",
+  "changelog": "• Nuevo motor P2P-HLS para señales de p2p.gia.tv y p2p.giatvcdn.com: extracción automática de window.P2P_SITE / P2PPlayer y puente de transporte WebRTC P2P (assets/gia/transport.html) con fallback transparente a HTTP directo\n• Actualizador de APK renovado con PackageInstaller nativo (sesiones modernas + UpdateInstallReceiver), validación previa de integridad/versión del APK, chequeo de permiso de fuentes desconocidas en Android 8+, progreso preciso en MB y fallback automático a FileProvider\n• Soporte mejorado de reproducción local offline (file://) mediante DefaultDataSource en el reproductor",
   "mandatory": false
 }

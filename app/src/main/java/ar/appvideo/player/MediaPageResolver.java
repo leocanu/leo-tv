@@ -18,7 +18,7 @@ final class MediaPageResolver {
         "moflix.rpmplay.xyz","moflix-stream.xyz","moflix-stream.fans","streamtpcloud.com","streamtp3.com",
         "hgplaycdn.com","anibum.playerp2p.online","doremifasol.ezplayer.me","nupload.my","filelions.to",
         "filelions.online","streamvid.net","luluvdo.com","luluvid.com","luluvdo.net","hexload.com",
-        "savefiles.com","dsvplay.com"};
+        "savefiles.com","dsvplay.com","p2p.gia.tv","p2p.giatvcdn.com"};
     private static final Pattern PLAYER_URL=Pattern.compile("https://[^\"'\\s<>\\\\]+",Pattern.CASE_INSENSITIVE);
     private static final Pattern HLS=Pattern.compile("https://[^\"'\\s<>\\\\]+/[^\"'\\s<>\\\\]*?\\.m3u8(?:[?#][^\"'\\s<>\\\\]*)?",Pattern.CASE_INSENSITIVE);
     private static final Pattern MP4=Pattern.compile("https://[^\"'\\s<>\\\\]+/[^\"'\\s<>\\\\]*?\\.mp4(?:[?#][^\"'\\s<>\\\\]*)?",Pattern.CASE_INSENSITIVE);
@@ -114,6 +114,11 @@ final class MediaPageResolver {
         if(depth>3||visited.size()>=9||!publicHttps(address)||!visited.add(address))
             throw new IOException("No se pudo seguir el reproductor.");
         if(VimeosResolver.supports(address))return VimeosResolver.resolve(address,referer);
+        if(GiaP2pEngine.isGiaUrl(address)){
+            Map<String,String> giaHeaders=new HashMap<>();
+            String giaStream=GiaP2pEngine.resolve(address,giaHeaders);
+            if(giaStream!=null&&!giaStream.isEmpty())return new VideoProvider.VideoLink(giaStream,giaHeaders);
+        }
         String base=origin(address);
         if(MP4.matcher(address).matches()&&mp4(address,referer))return link(address,referer);
         String decoded=HttpSupport.clean(ScriptDecoder.expand(HttpSupport.text(address,referer)))

@@ -987,6 +987,12 @@ public final class LiveTvEngine {
 
     public static String resolveDynamicStream(String rawUrl, Map<String, String> outHeaders) {
         if (rawUrl == null || rawUrl.isEmpty()) return "";
+        if (GiaP2pEngine.isGiaUrl(rawUrl)) {
+            String giaResolved = GiaP2pEngine.resolve(rawUrl, outHeaders);
+            if (giaResolved != null && !giaResolved.isEmpty()) {
+                return giaResolved;
+            }
+        }
         if (rawUrl.endsWith(".m3u8") && !rawUrl.contains("tvf90.com")) {
             return rawUrl;
         }
@@ -1013,6 +1019,13 @@ public final class LiveTvEngine {
         String directMapped = mapSportChannelToDirectStream(target, target);
         if (directMapped != null && !directMapped.isEmpty()) {
             return directMapped;
+        }
+
+        if (GiaP2pEngine.isGiaUrl(target)) {
+            String giaResolved = GiaP2pEngine.resolve(target, outHeaders);
+            if (giaResolved != null && !giaResolved.isEmpty()) {
+                return giaResolved;
+            }
         }
 
         if (target.contains("tvf90.com") || target.contains("futbollibre") || target.contains("tv-90.com")) {

@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8">
+<script src="/p2p-hls.js"></script>
+<script>
+const jobs = new Map();
+const playback = {};
+let engine;
+function start(stream, swarm, iceServers) {
+    const options = { signalingUrl: 'wss://' + location.host + '/ws', swarmId: swarm };
+    if (iceServers && iceServers.length) options.iceServers = iceServers;
+    engine = new P2PHls.Engine(options);
+    engine.attach(playback, stream);
+}
+function requestSegment(id, url, start, end, bufferedMs) {
+    const info = {len: bufferedMs / 1000};
+    playback.mainForwardBufferInfo = playback.audioForwardBufferInfo = info;
+    const Loader = engine.fragmentLoaderClass();
+    const loader = new Loader({});
+    const job = {loader, status: 'pending'};
+    jobs.set(id, job);
+    const fail = () => { job.status = 'failed'; };
+    loader.load({url, rangeStart: start, rangeEnd: end, frag: {url}},
+        {timeout: 8500}, {
+            onError: fail, onTimeout: fail, onAbort: fail,
+            onSuccess(response, stats, ctx, details) {
+                const bytes = new Uint8Array(response.data);
+                if (!bytes.length || bytes.length > 16 * 1024 * 1024) return fail();
+                job.bytes = bytes;
+                job.status = details.p2p.source + ',' + bytes.length + ',' + engine.getStats().upload.bytes;
+            }
+        });
+}
+function readChunk(id, offset) {
+    const bytes = jobs.get(id).bytes.subarray(offset, offset + 49152);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 8192)
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+    return btoa(binary);
+}
+function releaseJob(id) {
+    const job = jobs.get(id);
+    if (job) { jobs.delete(id); job.loader.destroy(); }
+}
+</script>

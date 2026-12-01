@@ -1903,7 +1903,7 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> startLivePlayerInternal(ch, ch.backupUrl));
                 }
             }).start();
-        } else if (ch.streamUrl != null && (ch.streamUrl.contains("tvf90.com") || ch.streamUrl.contains("r="))
+        } else if (ch.streamUrl != null && (ch.streamUrl.contains("tvf90.com") || ch.streamUrl.contains("r=") || GiaP2pEngine.isGiaUrl(ch.streamUrl))
                 && !ch.streamUrl.contains(".m3u8")) {
             new Thread(() -> {
                 try {
@@ -1976,6 +1976,8 @@ public class MainActivity extends Activity {
             } else if (urlToPlay.contains("qaotic.net") || urlToPlay.contains("americatv")) {
                 reqHeaders.put("Referer", "https://www.americatv.com.ar/");
                 reqHeaders.put("Origin", "https://www.americatv.com.ar");
+            } else if (GiaP2pEngine.isGiaUrl(urlToPlay)) {
+                GiaP2pEngine.applyGiaHeaders(GiaP2pEngine.DEFAULT_CDN_ORIGIN, reqHeaders);
             }
             if (!reqHeaders.isEmpty()) {
                 http.setDefaultRequestProperties(reqHeaders);
@@ -1984,7 +1986,8 @@ public class MainActivity extends Activity {
             ExoPlayer.Builder builder = new ExoPlayer.Builder(this, renderersFactory);
             builder.setLoadControl(loadControl);
             builder.setAudioAttributes(audioAttrs, true);
-            builder.setMediaSourceFactory(new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(http));
+            builder.setMediaSourceFactory(new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
+                    GiaP2pEngine.createDataSourceFactory(this, http, urlToPlay)));
             liveTvPlayer = builder.build();
 
             // 5. Limitar video a 720p / 30fps para impedir caída de frames por sobrecarga
@@ -2125,7 +2128,7 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> playMovie(chName, ch.backupUrl, "TV en Vivo (" + chName + ")"));
                 }
             }).start();
-        } else if (ch.streamUrl != null && (ch.streamUrl.contains("tvf90.com") || ch.streamUrl.contains("r=") || ch.streamUrl.contains("stream="))
+        } else if (ch.streamUrl != null && (ch.streamUrl.contains("tvf90.com") || ch.streamUrl.contains("r=") || ch.streamUrl.contains("stream=") || GiaP2pEngine.isGiaUrl(ch.streamUrl))
                 && !ch.streamUrl.contains(".m3u8")) {
             new Thread(() -> {
                 try {
@@ -10888,7 +10891,7 @@ public class MainActivity extends Activity {
 
     private void playMovie(String title, String url, String origin, java.util.Map<String, String> headers) {
         boolean isDynamicWebResolver = url != null && !"resolved_stream".equals(origin)
-                && (url.contains("tvf90.com") || url.contains("embed/eventos.html") || (url.contains("futbol-libre") && url.contains("r=")))
+                && (url.contains("tvf90.com") || url.contains("embed/eventos.html") || (url.contains("futbol-libre") && url.contains("r=")) || GiaP2pEngine.isGiaUrl(url))
                 && !url.contains(".m3u8") && !url.contains(".ts");
         if (isDynamicWebResolver) {
             if (isFinishing() || isDestroyed()) return;
@@ -11375,6 +11378,8 @@ public class MainActivity extends Activity {
             } else if (url.contains("fctv") || url.contains("garden") || url.contains("ppv")) {
                 safeHeaders.put("Referer", "https://fctv33hd.garden/");
                 safeHeaders.put("Origin", "https://fctv33hd.garden");
+            } else if (GiaP2pEngine.isGiaUrl(url)) {
+                GiaP2pEngine.applyGiaHeaders(GiaP2pEngine.DEFAULT_CDN_ORIGIN, safeHeaders);
             }
         }
         androidx.media3.datasource.DefaultHttpDataSource.Factory http = new androidx.media3.datasource.DefaultHttpDataSource.Factory()
@@ -11385,7 +11390,8 @@ public class MainActivity extends Activity {
         if (!safeHeaders.isEmpty())
             http.setDefaultRequestProperties(safeHeaders);
         builder.setMediaSourceFactory(
-                new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(http));
+                new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
+                        GiaP2pEngine.createDataSourceFactory(this, http, url)));
         externalPlayer = builder.build();
 
         TrackSelectionParameters trackParams = externalPlayer.getTrackSelectionParameters()
@@ -12215,6 +12221,7 @@ public class MainActivity extends Activity {
             externalPlayer.release();
             externalPlayer = null;
         }
+        GiaP2pEngine.releaseActiveBridge();
         releaseMediaSession();
         if (catalogBrowser != null)
             catalogBrowser.dispose();
@@ -12262,6 +12269,7 @@ public class MainActivity extends Activity {
                 externalPlayer.release();
                 externalPlayer = null;
             }
+            GiaP2pEngine.releaseActiveBridge();
             if (video != null) {
                 video.stopPlayback();
                 video = null;
