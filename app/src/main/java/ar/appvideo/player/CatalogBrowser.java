@@ -70,17 +70,70 @@ public final class CatalogBrowser {
         int page = 1, season = 0;
         CatalogData.Entry selected;
         ZappCatalogEngine.ActorItem selectedActor;
+        String lastClickedTitle = "";
+        CatalogData.CatalogPage cachedPage = null;
+        String cachedPageKey = "";
         final Stack<Runnable> backStack = new Stack<>();
     }
 
-    private static final ExecutorService NETWORK = Executors.newFixedThreadPool(6);
-    private static final ExecutorService IMAGES = Executors.newFixedThreadPool(12);
-    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(48 * 1024 * 1024) {
+    private static final ExecutorService NETWORK = Executors.newFixedThreadPool(4, r -> {
+        Thread t = new Thread(r, "catalog-net");
+        t.setDaemon(true);
+        return t;
+    });
+    private static final ExecutorService IMAGES = Executors.newFixedThreadPool(5, r -> {
+        Thread t = new Thread(r, "poster-img");
+        t.setDaemon(true);
+        t.setPriority(Thread.NORM_PRIORITY - 1);
+        return t;
+    });
+    private static final java.util.Set<String> IN_FLIGHT_PRELOADS = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+    private static final int MAX_CACHE_BYTES = (int) Math.min(20L * 1024L * 1024L,
+            Math.max(8L * 1024L * 1024L, Runtime.getRuntime().maxMemory() / 8L));
+    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(MAX_CACHE_BYTES) {
         @Override
         protected int sizeOf(String key, Bitmap value) {
             return value.getAllocationByteCount();
         }
     };
+
+    public static void trimMemory() {
+        try {
+            CACHE.trimToSize(MAX_CACHE_BYTES / 3);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void clearMemoryCache() {
+        try {
+            CACHE.evictAll();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void preloadPosters(final Context ctx, final List<String> urls) {
+        if (ctx == null || urls == null || urls.isEmpty())
+            return;
+        final Context appCtx = ctx.getApplicationContext();
+        int submitted = 0;
+        for (final String rawUrl : urls) {
+            if (submitted >= 24)
+                break;
+            if (rawUrl == null || rawUrl.isEmpty() || CACHE.get(rawUrl) != null)
+                continue;
+            if (!IN_FLIGHT_PRELOADS.add(rawUrl))
+                continue;
+            submitted++;
+            IMAGES.submit(() -> {
+                try {
+                    fetchAndCachePosterBitmap(appCtx, rawUrl);
+                } catch (Throwable ignored) {
+                } finally {
+                    IN_FLIGHT_PRELOADS.remove(rawUrl);
+                }
+            });
+        }
+    }
 
     public static File getPosterDiskCacheDir(Context ctx) {
         if (ctx == null)
@@ -346,8 +399,12 @@ public final class CatalogBrowser {
         state.selectedActor = null;
         final String kind = state.kind, query = state.query;
         final int page = state.page;
-        load("Cargando catálogo de " + provider.name() + "...", () -> provider.catalog(kind, query, page), data -> {
+        final String cacheKey = provider.name() + "|" + kind + "|" + query + "|" + page;
+
+        Render renderCatalog = data -> {
             CatalogData.CatalogPage response = (CatalogData.CatalogPage) data;
+            state.cachedPage = response;
+            state.cachedPageKey = cacheKey;
             message.setText((query.isEmpty() ? "Catálogo" : "Resultados de \"" + query + "\"")
                     + " · Página " + response.page + " · "
                     + (response.totalKnown ? response.total + " títulos informados por la fuente"
@@ -362,24 +419,50 @@ public final class CatalogBrowser {
             GridLayout grid = new GridLayout(activity);
             grid.setColumnCount(columns);
             results.addView(grid);
-            for (CatalogData.Entry entry : response.entries)
-                card(grid, entry, size);
+            View focusRestoreView = null;
+            for (CatalogData.Entry entry : response.entries) {
+                View cardView = card(grid, entry, size);
+                if (state.lastClickedTitle != null && !state.lastClickedTitle.isEmpty()
+                        && state.lastClickedTitle.equalsIgnoreCase(entry.title)) {
+                    focusRestoreView = cardView;
+                }
+            }
             LinearLayout pages = row();
             if (page > 1)
                 button(pages, "Página anterior", () -> {
                     state.page = page - 1;
+                    state.lastClickedTitle = "";
                     catalog();
                 }, 280);
             if (response.next)
                 button(pages, "Cargar más · Página " + (page + 1), () -> {
                     state.page = page + 1;
+                    state.lastClickedTitle = "";
                     catalog();
                 }, 360);
             results.addView(pages);
-        });
+            if (focusRestoreView != null) {
+                final View targetFocus = focusRestoreView;
+                targetFocus.post(targetFocus::requestFocus);
+            }
+        };
+
+        if (state.cachedPage != null && cacheKey.equals(state.cachedPageKey)) {
+            ++generation;
+            if (pending != null)
+                pending.cancel(true);
+            results.removeAllViews();
+            try {
+                renderCatalog.run(state.cachedPage);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+
+        load("Cargando catálogo de " + provider.name() + "...", () -> provider.catalog(kind, query, page), renderCatalog);
     }
 
-    private void card(GridLayout grid, CatalogData.Entry entry, int width) {
+    private View card(GridLayout grid, CatalogData.Entry entry, int width) {
         LinearLayout card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(6, 6, 6, 8);
@@ -423,21 +506,27 @@ public final class CatalogBrowser {
         meta.setPadding(4, 6, 4, 2);
 
         RatingEngine.RatingInfo rInfo = RatingEngine.getRating(entry, activity);
-        final int year = entry.year;
-        final String yearStr = year > 0 ? "  ·  " + year : "";
+        final int year = entry.year > 1900 ? entry.year : rInfo.year;
+        final String yearStr = year > 1900 ? "  ·  " + year : "";
         final String kindSuffix = entry.isMovie() ? "" : "  ·  SERIE";
         if (rInfo.hasScore()) {
             meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s%s", rInfo.score, rInfo.source, yearStr,
                     kindSuffix));
             meta.setTextColor(Color.rgb(245, 197, 66));
         } else {
-            meta.setText(year > 0 ? "Sin calificación  ·  " + year + kindSuffix : "Sin calificación" + kindSuffix);
+            meta.setText(year > 1900 ? "Sin calificación  ·  " + year + kindSuffix : "Sin calificación" + kindSuffix);
             meta.setTextColor(Color.rgb(175, 185, 200));
             RatingEngine.resolveRatingAsync(entry.title, entry.year, !entry.isMovie(), entry, activity, r -> {
-                if (r != null && r.hasScore()) {
-                    meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s%s", r.score, r.source, yearStr,
-                            kindSuffix));
-                    meta.setTextColor(Color.rgb(245, 197, 66));
+                if (r != null) {
+                    int ry = year > 1900 ? year : r.year;
+                    String yPart = ry > 1900 ? "  ·  " + ry : "";
+                    if (r.hasScore()) {
+                        meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s%s", r.score, r.source, yPart,
+                                kindSuffix));
+                        meta.setTextColor(Color.rgb(245, 197, 66));
+                    } else if (ry > 1900) {
+                        meta.setText("Sin calificación  ·  " + ry + kindSuffix);
+                    }
                 }
             });
         }
@@ -454,6 +543,7 @@ public final class CatalogBrowser {
         card.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
         card.setOnClickListener(v -> {
+            state.lastClickedTitle = entry.title != null ? entry.title : "";
             state.backStack.push(this::catalog);
             detail(entry);
         });
@@ -466,127 +556,29 @@ public final class CatalogBrowser {
             card.setBackground(focusBg);
             card.animate().scaleX(focused ? 1.04f : 1f).scaleY(focused ? 1.04f : 1f).setDuration(130).start();
         });
+        return card;
     }
 
-    public static void loadPoster(Activity act, ImageView target, String address) {
-        if (address == null || address.isEmpty()) {
-            target.setImageDrawable(null);
-            return;
-        }
+    private static Bitmap fetchAndCachePosterBitmap(Context ctx, String address) {
+        if (address == null || address.isEmpty())
+            return null;
         Bitmap cached = CACHE.get(address);
-        if (cached != null) {
-            target.setImageBitmap(cached);
-            return;
-        }
-        target.setImageDrawable(null);
-        target.setTag(address);
-        IMAGES.submit(() -> {
-            File diskCacheDir = getPosterDiskCacheDir(act);
-            String cacheKey = getCacheKey(address);
-            File diskFile = diskCacheDir != null ? new File(diskCacheDir, cacheKey + ".bin") : null;
+        if (cached != null && !cached.isRecycled())
+            return cached;
 
-            // 1. Verificar si ya existe en almacenamiento local (Carga instantánea < 15ms)
-            if (diskFile != null && diskFile.exists() && diskFile.length() > 500) {
-                try {
-                    BitmapFactory.Options boundsOpts = new BitmapFactory.Options();
-                    boundsOpts.inJustDecodeBounds = true;
-                    BitmapFactory.decodeFile(diskFile.getAbsolutePath(), boundsOpts);
+        File diskCacheDir = getPosterDiskCacheDir(ctx);
+        String cacheKey = getCacheKey(address);
+        File diskFile = diskCacheDir != null ? new File(diskCacheDir, cacheKey + ".bin") : null;
 
-                    int targetW = 320;
-                    int targetH = 480;
-                    int inSampleSize = 1;
-                    if (boundsOpts.outHeight > targetH || boundsOpts.outWidth > targetW) {
-                        int halfH = boundsOpts.outHeight / 2;
-                        int halfW = boundsOpts.outWidth / 2;
-                        while ((halfH / inSampleSize) >= targetH && (halfW / inSampleSize) >= targetW) {
-                            inSampleSize *= 2;
-                        }
-                    }
-
-                    BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
-                    decodeOpts.inSampleSize = Math.max(1, inSampleSize);
-                    decodeOpts.inPreferredConfig = Bitmap.Config.RGB_565;
-                    decodeOpts.inDither = true;
-
-                    Bitmap diskBitmap = BitmapFactory.decodeFile(diskFile.getAbsolutePath(), decodeOpts);
-                    if (diskBitmap != null) {
-                        CACHE.put(address, diskBitmap);
-                        act.runOnUiThread(() -> {
-                            if (!act.isDestroyed() && address.equals(target.getTag())) {
-                                target.setImageBitmap(diskBitmap);
-                            }
-                        });
-                        return;
-                    }
-                } catch (Throwable ignored) {
-                }
-            }
-
-            // 2. Si no está en disco, descargar vía HTTP y almacenar localmente
-            HttpURLConnection conn = null;
-            InputStream in = null;
+        // 1. Verificar si ya existe en almacenamiento local (Carga instantánea < 15ms)
+        if (diskFile != null && diskFile.exists() && diskFile.length() > 500) {
             try {
-                String currentUrl = address;
-                int redirects = 0;
-                while (redirects < 4) {
-                    conn = (HttpURLConnection) new URL(currentUrl).openConnection();
-                    conn.setRequestProperty("User-Agent", HttpSupport.USER_AGENT);
-                    conn.setRequestProperty("Accept",
-                            "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8");
-                    conn.setRequestProperty("Referer", currentUrl);
-                    conn.setConnectTimeout(8000);
-                    conn.setReadTimeout(10000);
-                    conn.setInstanceFollowRedirects(true);
-                    int code = conn.getResponseCode();
-                    if (code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP
-                            || code == 307 || code == 308) {
-                        String loc = conn.getHeaderField("Location");
-                        if (loc != null && !loc.isEmpty()) {
-                            if (!loc.startsWith("http")) {
-                                loc = new URL(new URL(currentUrl), loc).toString();
-                            }
-                            currentUrl = loc;
-                            conn.disconnect();
-                            redirects++;
-                            continue;
-                        }
-                    }
-                    if (code != 200)
-                        return;
-                    break;
-                }
-                in = conn.getInputStream();
-                java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
-                byte[] temp = new byte[8192];
-                int read;
-                while ((read = in.read(temp, 0, temp.length)) != -1) {
-                    buffer.write(temp, 0, read);
-                    if (buffer.size() > 8 * 1024 * 1024)
-                        break;
-                }
-                byte[] data = buffer.toByteArray();
-                if (data.length == 0)
-                    return;
-
-                // Guardar en caché de disco para futuros arranques instantáneos
-                if (diskFile != null) {
-                    try {
-                        File tmpFile = new File(diskCacheDir, cacheKey + ".tmp");
-                        java.io.FileOutputStream fos = new java.io.FileOutputStream(tmpFile);
-                        fos.write(data);
-                        fos.flush();
-                        fos.close();
-                        tmpFile.renameTo(diskFile);
-                    } catch (Throwable ignored) {
-                    }
-                }
-
                 BitmapFactory.Options boundsOpts = new BitmapFactory.Options();
                 boundsOpts.inJustDecodeBounds = true;
-                BitmapFactory.decodeByteArray(data, 0, data.length, boundsOpts);
+                BitmapFactory.decodeFile(diskFile.getAbsolutePath(), boundsOpts);
 
-                int targetW = 320;
-                int targetH = 480;
+                int targetW = 260;
+                int targetH = 390;
                 int inSampleSize = 1;
                 if (boundsOpts.outHeight > targetH || boundsOpts.outWidth > targetW) {
                     int halfH = boundsOpts.outHeight / 2;
@@ -601,32 +593,141 @@ public final class CatalogBrowser {
                 decodeOpts.inPreferredConfig = Bitmap.Config.RGB_565;
                 decodeOpts.inDither = true;
 
-                Bitmap bitmap = BitmapFactory.decodeByteArray(data, 0, data.length, decodeOpts);
-                if (bitmap == null)
-                    return;
-
-                CACHE.put(address, bitmap);
-                act.runOnUiThread(() -> {
-                    if (!act.isDestroyed() && address.equals(target.getTag())) {
-                        target.setImageBitmap(bitmap);
-                    }
-                });
+                Bitmap diskBitmap = BitmapFactory.decodeFile(diskFile.getAbsolutePath(), decodeOpts);
+                if (diskBitmap != null) {
+                    CACHE.put(address, diskBitmap);
+                    return diskBitmap;
+                }
             } catch (OutOfMemoryError oom) {
+                trimMemory();
+            } catch (Throwable ignored) {
+            }
+        }
+
+        // 2. Si no está en disco, descargar vía HTTP y almacenar localmente
+        HttpURLConnection conn = null;
+        InputStream in = null;
+        try {
+            String currentUrl = address;
+            int redirects = 0;
+            while (redirects < 4) {
+                conn = (HttpURLConnection) new URL(currentUrl).openConnection();
+                conn.setRequestProperty("User-Agent", HttpSupport.USER_AGENT);
+                conn.setRequestProperty("Accept",
+                        "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8");
+                conn.setRequestProperty("Referer", currentUrl);
+                conn.setConnectTimeout(7000);
+                conn.setReadTimeout(9000);
+                conn.setInstanceFollowRedirects(true);
+                int code = conn.getResponseCode();
+                if (code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP
+                        || code == 307 || code == 308) {
+                    String loc = conn.getHeaderField("Location");
+                    if (loc != null && !loc.isEmpty()) {
+                        if (!loc.startsWith("http")) {
+                            loc = new URL(new URL(currentUrl), loc).toString();
+                        }
+                        currentUrl = loc;
+                        conn.disconnect();
+                        redirects++;
+                        continue;
+                    }
+                }
+                if (code != 200)
+                    return null;
+                break;
+            }
+            in = conn.getInputStream();
+            java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+            byte[] temp = new byte[8192];
+            int read;
+            while ((read = in.read(temp, 0, temp.length)) != -1) {
+                buffer.write(temp, 0, read);
+                if (buffer.size() > 3 * 1024 * 1024)
+                    break;
+            }
+            byte[] data = buffer.toByteArray();
+            if (data.length == 0)
+                return null;
+
+            if (diskFile != null) {
                 try {
-                    CACHE.evictAll();
-                    System.gc();
+                    File tmpFile = new File(diskCacheDir, cacheKey + ".tmp");
+                    java.io.FileOutputStream fos = new java.io.FileOutputStream(tmpFile);
+                    fos.write(data);
+                    fos.flush();
+                    fos.close();
+                    tmpFile.renameTo(diskFile);
                 } catch (Throwable ignored) {
                 }
-            } catch (Exception ignored) {
-            } finally {
-                try {
-                    if (in != null)
-                        in.close();
-                } catch (Exception ignored) {
-                }
-                if (conn != null)
-                    conn.disconnect();
             }
+
+            BitmapFactory.Options boundsOpts = new BitmapFactory.Options();
+            boundsOpts.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, boundsOpts);
+
+            int targetW = 260;
+            int targetH = 390;
+            int inSampleSize = 1;
+            if (boundsOpts.outHeight > targetH || boundsOpts.outWidth > targetW) {
+                int halfH = boundsOpts.outHeight / 2;
+                int halfW = boundsOpts.outWidth / 2;
+                while ((halfH / inSampleSize) >= targetH && (halfW / inSampleSize) >= targetW) {
+                    inSampleSize *= 2;
+                }
+            }
+
+            BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
+            decodeOpts.inSampleSize = Math.max(1, inSampleSize);
+            decodeOpts.inPreferredConfig = Bitmap.Config.RGB_565;
+            decodeOpts.inDither = true;
+
+            Bitmap bitmap = BitmapFactory.decodeByteArray(data, 0, data.length, decodeOpts);
+            if (bitmap == null)
+                return null;
+            CACHE.put(address, bitmap);
+            return bitmap;
+        } catch (OutOfMemoryError oom) {
+            clearMemoryCache();
+            return null;
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            try {
+                if (in != null)
+                    in.close();
+            } catch (Exception ignored) {
+            }
+            if (conn != null)
+                conn.disconnect();
+        }
+    }
+
+    public static void loadPoster(Activity act, ImageView target, String address) {
+        if (address == null || address.isEmpty()) {
+            target.setImageDrawable(null);
+            return;
+        }
+        Bitmap cached = CACHE.get(address);
+        if (cached != null && !cached.isRecycled()) {
+            target.setTag(address);
+            target.setImageBitmap(cached);
+            return;
+        }
+        target.setImageDrawable(null);
+        target.setTag(address);
+        final Context appCtx = act.getApplicationContext();
+        IMAGES.submit(() -> {
+            if (!address.equals(target.getTag()) || act.isDestroyed() || act.isFinishing())
+                return;
+            Bitmap bitmap = fetchAndCachePosterBitmap(appCtx, address);
+            if (bitmap == null)
+                return;
+            act.runOnUiThread(() -> {
+                if (!act.isDestroyed() && !act.isFinishing() && address.equals(target.getTag())) {
+                    target.setImageBitmap(bitmap);
+                }
+            });
         });
     }
 
@@ -946,45 +1047,80 @@ public final class CatalogBrowser {
             });
         });
 
-        // SECCIÓN 2: TEMPORADAS Y CAPÍTULOS CON MINIATURA 16:9 (Estilo Zapp TV
-        // EpisodeSelectTemplate)
+        // SECCIÓN 2: TEMPORADAS Y CAPÍTULOS — LÍNEA CRONOLÓGICA ESTILO VYSE TV
         if (!entry.directPlayback()) {
             LinearLayout epSection = new LinearLayout(activity);
             epSection.setOrientation(LinearLayout.VERTICAL);
             LinearLayout.LayoutParams epSecLp = new LinearLayout.LayoutParams(-1, -2);
-            epSecLp.setMargins(0, 6, 16, 24);
+            epSecLp.setMargins(0, dp(8), dp(16), dp(28));
             results.addView(epSection, epSecLp);
 
             TextView epHeader = new TextView(activity);
-            epHeader.setText("TEMPORADAS Y CAPÍTULOS  ·  LÍNEA CRONOLÓGICA");
-            epHeader.setTextSize(18);
-            epHeader.setTextColor(Color.WHITE);
+            epHeader.setText("EPISODIOS  ·  LÍNEA CRONOLÓGICA");
+            epHeader.setTextSize(17);
+            epHeader.setTextColor(Color.rgb(245, 197, 66));
             epHeader.setTypeface(null, Typeface.BOLD);
-            epHeader.setPadding(4, 4, 4, 8);
+            epHeader.setPadding(dp(4), dp(4), dp(4), dp(10));
             epSection.addView(epHeader);
 
-            HorizontalScrollView seasonScroll = new HorizontalScrollView(activity);
-            seasonScroll.setHorizontalScrollBarEnabled(false);
-            LinearLayout seasonBar = row();
-            seasonScroll.addView(seasonBar);
-            epSection.addView(seasonScroll);
+            boolean isPortraitEp = activity.getResources()
+                    .getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT;
 
+            // Layout principal: Columna vertical de temporadas a la izquierda + Spotlight y línea de puntos a la derecha
+            LinearLayout vyseBody = new LinearLayout(activity);
+            vyseBody.setOrientation(isPortraitEp ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+            vyseBody.setPadding(dp(16), dp(16), dp(16), dp(18));
+            vyseBody.setBackground(pillBg(Color.rgb(16, 20, 32), Color.rgb(42, 52, 76), 18));
+            epSection.addView(vyseBody, new LinearLayout.LayoutParams(-1, -2));
+
+            // Columna izquierda: selector vertical de temporadas (01, 02, 03...)
+            final LinearLayout seasonCol = new LinearLayout(activity);
+            seasonCol.setOrientation(isPortraitEp ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+            if (isPortraitEp) {
+                HorizontalScrollView sHScroll = new HorizontalScrollView(activity);
+                sHScroll.setHorizontalScrollBarEnabled(false);
+                sHScroll.addView(seasonCol);
+                vyseBody.addView(sHScroll, new LinearLayout.LayoutParams(-1, -2));
+            } else {
+                android.widget.ScrollView sVScroll = new android.widget.ScrollView(activity);
+                sVScroll.setVerticalScrollBarEnabled(false);
+                sVScroll.addView(seasonCol);
+                LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(dp(140), dp(290));
+                scLp.setMargins(0, 0, dp(16), 0);
+                vyseBody.addView(sVScroll, scLp);
+            }
+
+            // Columna derecha: Spotlight del episodio seleccionado + Rangos + Línea cronológica de nodos
+            final LinearLayout rightCol = new LinearLayout(activity);
+            rightCol.setOrientation(LinearLayout.VERTICAL);
+            vyseBody.addView(rightCol, isPortraitEp
+                    ? new LinearLayout.LayoutParams(-1, -2)
+                    : new LinearLayout.LayoutParams(0, -2, 1));
+
+            final TextView epLoading = label("Cargando temporadas y capítulos...", 14);
+            rightCol.addView(epLoading);
+
+            // Contenedor Spotlight (Miniatura 16:9 + Info + Play)
+            final LinearLayout spotlightHost = new LinearLayout(activity);
+            spotlightHost.setOrientation(LinearLayout.VERTICAL);
+            rightCol.addView(spotlightHost, new LinearLayout.LayoutParams(-1, -2));
+
+            // Barra de rangos (solo para temporadas largas > 25 capítulos)
             HorizontalScrollView rangeScroll = new HorizontalScrollView(activity);
             rangeScroll.setHorizontalScrollBarEnabled(false);
-            LinearLayout rangeBar = row();
+            final LinearLayout rangeBar = row();
+            rangeBar.setPadding(0, dp(10), 0, dp(4));
             rangeScroll.addView(rangeBar);
-            epSection.addView(rangeScroll);
+            rightCol.addView(rangeScroll, new LinearLayout.LayoutParams(-1, -2));
 
-            TextView epLoading = label("Cargando temporadas y capítulos...", 15);
-            epSection.addView(epLoading);
-
-            HorizontalScrollView epScroll = new HorizontalScrollView(activity);
-            epScroll.setHorizontalScrollBarEnabled(false);
-            LinearLayout epListContainer = new LinearLayout(activity);
-            epListContainer.setOrientation(LinearLayout.HORIZONTAL);
-            epListContainer.setPadding(dp(4), dp(8), dp(24), dp(16));
-            epScroll.addView(epListContainer);
-            epSection.addView(epScroll);
+            // Línea cronológica horizontal de nodos (1 — 2 — 3 — ... — N)
+            final HorizontalScrollView timelineScroll = new HorizontalScrollView(activity);
+            timelineScroll.setHorizontalScrollBarEnabled(false);
+            timelineScroll.setClipToPadding(false);
+            final FrameLayout timelineTrackWrap = new FrameLayout(activity);
+            timelineTrackWrap.setPadding(dp(8), dp(14), dp(24), dp(8));
+            timelineScroll.addView(timelineTrackWrap);
+            rightCol.addView(timelineScroll, new LinearLayout.LayoutParams(-1, -2));
 
             NETWORK.submit(() -> {
                 final JSONArray seasons = ZappCatalogEngine.fetchSeasonsWithFallback(entry, provider);
@@ -996,7 +1132,9 @@ public final class CatalogBrowser {
                         return;
                     }
                     int firstSeason = 1;
-                    final List<Button> seasonButtons = new ArrayList<>();
+                    final List<LinearLayout> seasonRows = new ArrayList<>();
+                    final List<View> seasonBars = new ArrayList<>();
+                    final List<TextView> seasonNums = new ArrayList<>();
                     for (int i = 0; i < seasons.length(); i++) {
                         JSONObject sObj = seasons.optJSONObject(i);
                         if (sObj == null)
@@ -1004,21 +1142,70 @@ public final class CatalogBrowser {
                         final int sNum = sObj.optInt("season", i + 1);
                         if (i == 0)
                             firstSeason = sNum;
-                        String sLabel = sObj.optString("name", "Temporada " + sNum);
-                        if (sObj.has("count") && sObj.optInt("count") > 0) {
-                            sLabel += " (" + sObj.optInt("count") + " caps.)";
-                        }
-                        final int sIndex = i;
-                        Button sBtn = button(seasonBar, sLabel, () -> {
-                            updateSeasonButtons(seasonButtons, sIndex);
-                            loadSeasonEpisodesVisual(entry, sNum, rangeBar, epLoading, epListContainer, token);
-                        }, -2);
-                        seasonButtons.add(sBtn);
+                        int epCount = sObj.optInt("count", 0);
+                        final int sIndex = seasonRows.size();
+
+                        LinearLayout sRow = new LinearLayout(activity);
+                        sRow.setOrientation(LinearLayout.HORIZONTAL);
+                        sRow.setGravity(Gravity.CENTER_VERTICAL);
+                        sRow.setFocusable(true);
+                        sRow.setClickable(true);
+                        sRow.setPadding(dp(8), dp(8), dp(10), dp(8));
+                        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+                                isPortraitEp ? -2 : -1, -2);
+                        sLp.setMargins(0, 0, isPortraitEp ? dp(8) : 0, dp(6));
+
+                        View accentBar = new View(activity);
+                        accentBar.setBackgroundColor(Color.TRANSPARENT);
+                        LinearLayout.LayoutParams abLp = new LinearLayout.LayoutParams(dp(4), dp(34));
+                        abLp.setMargins(0, 0, dp(10), 0);
+                        sRow.addView(accentBar, abLp);
+
+                        TextView numTv = new TextView(activity);
+                        numTv.setText(String.format(Locale.US, "%02d", sNum));
+                        numTv.setTextSize(26);
+                        numTv.setTypeface(null, Typeface.BOLD);
+                        numTv.setTextColor(Color.rgb(120, 130, 152));
+                        sRow.addView(numTv);
+
+                        LinearLayout subCol = new LinearLayout(activity);
+                        subCol.setOrientation(LinearLayout.VERTICAL);
+                        subCol.setPadding(dp(8), 0, 0, 0);
+                        TextView cntTv = new TextView(activity);
+                        cntTv.setText(epCount > 0 ? (epCount + " caps.") : ("Temp. " + sNum));
+                        cntTv.setTextSize(11);
+                        cntTv.setTextColor(Color.rgb(165, 178, 200));
+                        subCol.addView(cntTv);
+                        sRow.addView(subCol);
+
+                        seasonRows.add(sRow);
+                        seasonBars.add(accentBar);
+                        seasonNums.add(numTv);
+                        seasonCol.addView(sRow, sLp);
+
+                        Runnable selectThisSeason = () -> {
+                            updateVyseSeasonSelection(seasonRows, seasonBars, seasonNums, sIndex);
+                            loadVyseSeasonTimeline(entry, sNum, rangeBar, epLoading, spotlightHost,
+                                    timelineTrackWrap, timelineScroll, token);
+                        };
+                        sRow.setOnClickListener(v -> selectThisSeason.run());
+                        sRow.setOnFocusChangeListener((v, focused) -> {
+                            boolean isSel = (state.season == sNum);
+                            sRow.setBackground(pillBg(
+                                    focused ? Color.rgb(36, 46, 72) : (isSel ? Color.rgb(24, 30, 48) : Color.TRANSPARENT),
+                                    focused ? Color.rgb(245, 166, 35) : 0, 10));
+                            if (focused) {
+                                numTv.setTextColor(Color.WHITE);
+                            } else {
+                                numTv.setTextColor(isSel ? Color.WHITE : Color.rgb(120, 130, 152));
+                            }
+                        });
                     }
-                    if (!seasonButtons.isEmpty()) {
-                        updateSeasonButtons(seasonButtons, 0);
+                    if (!seasonRows.isEmpty()) {
+                        updateVyseSeasonSelection(seasonRows, seasonBars, seasonNums, 0);
                     }
-                    loadSeasonEpisodesVisual(entry, firstSeason, rangeBar, epLoading, epListContainer, token);
+                    loadVyseSeasonTimeline(entry, firstSeason, rangeBar, epLoading, spotlightHost,
+                            timelineTrackWrap, timelineScroll, token);
                 });
             });
         } else {
@@ -1286,7 +1473,8 @@ public final class CatalogBrowser {
 
             optBtn.setOnClickListener(v -> {
                 try {
-                    android.content.SharedPreferences sp = activity.getSharedPreferences("flagged_categories", Context.MODE_PRIVATE);
+                    android.content.SharedPreferences sp = activity.getSharedPreferences("flagged_categories",
+                            Context.MODE_PRIVATE);
                     String existing = sp.getString("reports", "[]");
                     org.json.JSONArray arr = new org.json.JSONArray(existing);
                     org.json.JSONObject rep = new org.json.JSONObject();
@@ -1300,17 +1488,21 @@ public final class CatalogBrowser {
                     sp.edit().putString("reports", arr.toString()).apply();
 
                     // Guardar set rápido para filtrado inmediato en MainActivity
-                    java.util.Set<String> titles = new java.util.HashSet<>(sp.getStringSet("flagged_titles", new java.util.HashSet<>()));
+                    java.util.Set<String> titles = new java.util.HashSet<>(
+                            sp.getStringSet("flagged_titles", new java.util.HashSet<>()));
                     titles.add(entry.title.trim().toLowerCase(java.util.Locale.ROOT));
                     sp.edit().putStringSet("flagged_titles", titles).apply();
 
-                    Toast.makeText(activity, "✓ Gracias. '" + entry.title + "' reportado y ocultado de categorías incorrectas.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(activity,
+                            "✓ Gracias. '" + entry.title + "' reportado y ocultado de categorías incorrectas.",
+                            Toast.LENGTH_LONG).show();
                 } catch (Exception ex) {
                     Toast.makeText(activity, "✓ Reporte guardado.", Toast.LENGTH_SHORT).show();
                 }
                 dialog.dismiss();
             });
-            if (i == 0) optBtn.requestFocus();
+            if (i == 0)
+                optBtn.requestFocus();
         }
 
         Button cancelBtn = button(root, "Cancelar", dialog::dismiss, -1);
@@ -1323,13 +1515,27 @@ public final class CatalogBrowser {
         dialog.show();
     }
 
-    private void loadSeasonEpisodesVisual(CatalogData.Entry entry, int seasonNum, LinearLayout rangeBar,
-            TextView epStatus, LinearLayout epListContainer, int token) {
+    private void updateVyseSeasonSelection(List<LinearLayout> rows, List<View> bars, List<TextView> nums, int selectedIdx) {
+        int vyseOrange = Color.rgb(245, 166, 35);
+        for (int i = 0; i < rows.size(); i++) {
+            boolean isSel = (i == selectedIdx);
+            bars.get(i).setBackgroundColor(isSel ? vyseOrange : Color.TRANSPARENT);
+            nums.get(i).setTextColor(isSel ? Color.WHITE : Color.rgb(120, 130, 152));
+            rows.get(i).setBackground(pillBg(
+                    isSel ? Color.rgb(24, 30, 48) : Color.TRANSPARENT,
+                    rows.get(i).isFocused() ? vyseOrange : 0, 10));
+        }
+    }
+
+    private void loadVyseSeasonTimeline(CatalogData.Entry entry, int seasonNum, LinearLayout rangeBar,
+            TextView epStatus, LinearLayout spotlightHost, FrameLayout timelineTrackWrap,
+            HorizontalScrollView timelineScroll, int token) {
         state.season = seasonNum;
         rangeBar.removeAllViews();
-        epListContainer.removeAllViews();
+        spotlightHost.removeAllViews();
+        timelineTrackWrap.removeAllViews();
         epStatus.setVisibility(View.VISIBLE);
-        epStatus.setText("Cargando capítulos con vista previa de la Temporada " + seasonNum + "...");
+        epStatus.setText("Cargando línea cronológica de la Temporada " + seasonNum + "...");
 
         NETWORK.submit(() -> {
             final List<ZappCatalogEngine.EpisodeCard> episodes = ZappCatalogEngine.fetchRichEpisodes(entry, provider,
@@ -1341,7 +1547,8 @@ public final class CatalogBrowser {
                     epStatus.setText("No hay capítulos disponibles en la Temporada " + seasonNum + ".");
                     return;
                 }
-                epStatus.setText("Temporada " + seasonNum + "  ·  " + episodes.size() + " capítulos disponibles");
+                epStatus.setText("Temporada " + String.format(Locale.US, "%02d", seasonNum)
+                        + "  ·  " + episodes.size() + " capítulos  ·  Navegá los puntos de la línea para previsualizar");
 
                 final int pageSize = 25;
                 if (episodes.size() > pageSize) {
@@ -1352,34 +1559,328 @@ public final class CatalogBrowser {
                         int firstEpNum = episodes.get(startIdx).episode;
                         int lastEpNum = episodes.get(endIdx - 1).episode;
                         button(rangeBar, "Cap. " + firstEpNum + " – " + lastEpNum,
-                                () -> renderEpisodeSlice(entry, seasonNum, episodes.subList(startIdx, endIdx),
-                                        epListContainer),
+                                () -> renderVyseTimelineSlice(entry, seasonNum,
+                                        episodes.subList(startIdx, endIdx), spotlightHost,
+                                        timelineTrackWrap, timelineScroll),
                                 -2);
                     }
-                    renderEpisodeSlice(entry, seasonNum, episodes.subList(0, pageSize), epListContainer);
+                    renderVyseTimelineSlice(entry, seasonNum, episodes.subList(0, pageSize),
+                            spotlightHost, timelineTrackWrap, timelineScroll);
                 } else {
-                    renderEpisodeSlice(entry, seasonNum, episodes, epListContainer);
+                    renderVyseTimelineSlice(entry, seasonNum, episodes, spotlightHost,
+                            timelineTrackWrap, timelineScroll);
                 }
             });
         });
     }
 
-    private void updateSeasonButtons(List<Button> buttons, int selectedIdx) {
-        for (int i = 0; i < buttons.size(); i++) {
-            Button b = buttons.get(i);
-            boolean isSel = (i == selectedIdx);
-            b.setBackground(pillBg(isSel ? violet : panel, isSel ? Color.WHITE : Color.rgb(70, 80, 113), 12));
-            b.setTextColor(isSel ? Color.WHITE : Color.rgb(200, 210, 230));
-            b.setTypeface(null, isSel ? Typeface.BOLD : Typeface.NORMAL);
-        }
-    }
+    private void renderVyseTimelineSlice(CatalogData.Entry entry, int seasonNum,
+            List<ZappCatalogEngine.EpisodeCard> slice, LinearLayout spotlightHost,
+            FrameLayout timelineTrackWrap, HorizontalScrollView timelineScroll) {
+        spotlightHost.removeAllViews();
+        timelineTrackWrap.removeAllViews();
+        if (slice == null || slice.isEmpty())
+            return;
 
-    private void renderEpisodeSlice(CatalogData.Entry entry, int seasonNum,
-            List<ZappCatalogEngine.EpisodeCard> slice, LinearLayout container) {
-        container.removeAllViews();
-        for (ZappCatalogEngine.EpisodeCard ep : slice) {
-            container.addView(createEpisodeCardView(entry, seasonNum, ep));
+        final int vyseOrange = Color.rgb(245, 166, 35);
+        final boolean isPortrait = activity.getResources()
+                .getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT;
+
+        // 1. Spotlight central del episodio (Miniatura 16:9 grande + S01·E01 + Título + Sinopsis + Play)
+        LinearLayout spotRow = new LinearLayout(activity);
+        spotRow.setOrientation(isPortrait ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        spotRow.setGravity(Gravity.CENTER_VERTICAL);
+        spotRow.setPadding(dp(4), dp(8), dp(4), dp(10));
+        spotlightHost.addView(spotRow, new LinearLayout.LayoutParams(-1, -2));
+
+        int thumbW = isPortrait ? dp(280) : dp(330);
+        int thumbH = isPortrait ? dp(158) : dp(186);
+
+        FrameLayout thumbFrame = new FrameLayout(activity);
+        thumbFrame.setBackground(pillBg(Color.rgb(24, 28, 42), Color.rgb(62, 74, 102), 14));
+        thumbFrame.setClipToOutline(true);
+
+        final ImageView spotThumb = new ImageView(activity);
+        spotThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        thumbFrame.addView(spotThumb, new FrameLayout.LayoutParams(-1, -1));
+
+        // Marca de agua numérica grande estilo Vyse TV (01, 02...)
+        final TextView watermarkNum = new TextView(activity);
+        watermarkNum.setTextSize(46);
+        watermarkNum.setTypeface(null, Typeface.BOLD);
+        watermarkNum.setTextColor(Color.argb(150, 255, 255, 255));
+        watermarkNum.setShadowLayer(8f, 0f, 2f, Color.argb(180, 0, 0, 0));
+        FrameLayout.LayoutParams wmLp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        wmLp.setMargins(0, 0, dp(12), dp(4));
+        thumbFrame.addView(watermarkNum, wmLp);
+
+        // Badge Visto / Progreso
+        final TextView spotWatchedBadge = new TextView(activity);
+        spotWatchedBadge.setText(" ✓ Visto ");
+        spotWatchedBadge.setTextSize(11);
+        spotWatchedBadge.setTypeface(null, Typeface.BOLD);
+        spotWatchedBadge.setTextColor(Color.rgb(18, 48, 28));
+        spotWatchedBadge.setBackground(pillBg(Color.rgb(74, 222, 128), 0, 6));
+        spotWatchedBadge.setVisibility(View.GONE);
+        FrameLayout.LayoutParams wbLp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+        wbLp.setMargins(dp(10), dp(10), 0, 0);
+        thumbFrame.addView(spotWatchedBadge, wbLp);
+
+        final FrameLayout spotProgTrack = new FrameLayout(activity);
+        spotProgTrack.setBackgroundColor(Color.argb(180, 15, 18, 25));
+        spotProgTrack.setVisibility(View.GONE);
+        final View spotProgFill = new View(activity);
+        spotProgFill.setBackgroundColor(vyseOrange);
+        spotProgTrack.addView(spotProgFill, new FrameLayout.LayoutParams(dp(4), -1));
+        thumbFrame.addView(spotProgTrack, new FrameLayout.LayoutParams(-1, dp(4), Gravity.BOTTOM));
+
+        LinearLayout.LayoutParams tfLp = new LinearLayout.LayoutParams(thumbW, thumbH);
+        tfLp.setMargins(0, 0, isPortrait ? 0 : dp(20), isPortrait ? dp(12) : 0);
+        spotRow.addView(thumbFrame, tfLp);
+
+        // Columna de metadatos del episodio seleccionado
+        LinearLayout spotInfo = new LinearLayout(activity);
+        spotInfo.setOrientation(LinearLayout.VERTICAL);
+        spotRow.addView(spotInfo, isPortrait
+                ? new LinearLayout.LayoutParams(-1, -2)
+                : new LinearLayout.LayoutParams(0, -2, 1));
+
+        final TextView spotCode = new TextView(activity);
+        spotCode.setTextSize(13);
+        spotCode.setTypeface(null, Typeface.BOLD);
+        spotCode.setTextColor(vyseOrange);
+        spotInfo.addView(spotCode);
+
+        final TextView spotTitle = new TextView(activity);
+        spotTitle.setTextSize(21);
+        spotTitle.setTypeface(null, Typeface.BOLD);
+        spotTitle.setTextColor(Color.WHITE);
+        spotTitle.setMaxLines(2);
+        spotTitle.setEllipsize(TextUtils.TruncateAt.END);
+        spotTitle.setPadding(0, dp(2), 0, dp(4));
+        spotInfo.addView(spotTitle);
+
+        final TextView spotMeta = new TextView(activity);
+        spotMeta.setTextSize(12);
+        spotMeta.setTextColor(Color.rgb(175, 190, 215));
+        spotMeta.setPadding(0, 0, 0, dp(8));
+        spotInfo.addView(spotMeta);
+
+        final TextView spotSynopsis = new TextView(activity);
+        spotSynopsis.setTextSize(13);
+        spotSynopsis.setTextColor(Color.rgb(205, 215, 232));
+        spotSynopsis.setMaxLines(4);
+        spotSynopsis.setEllipsize(TextUtils.TruncateAt.END);
+        spotSynopsis.setPadding(0, 0, 0, dp(14));
+        spotInfo.addView(spotSynopsis);
+
+        LinearLayout spotActions = row();
+        spotActions.setGravity(Gravity.CENTER_VERTICAL);
+        spotInfo.addView(spotActions);
+
+        final Button spotPlayBtn = new Button(activity);
+        spotPlayBtn.setTextColor(Color.rgb(18, 22, 32));
+        spotPlayBtn.setTextSize(14);
+        spotPlayBtn.setTypeface(null, Typeface.BOLD);
+        spotPlayBtn.setAllCaps(false);
+        spotPlayBtn.setFocusable(true);
+        spotPlayBtn.setPadding(dp(22), dp(8), dp(22), dp(8));
+        spotPlayBtn.setBackground(pillBg(Color.WHITE, 0, 24));
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-2, dp(44));
+        plp.setMargins(0, 0, dp(10), 0);
+        spotActions.addView(spotPlayBtn, plp);
+        spotPlayBtn.setOnFocusChangeListener((v, f) -> {
+            spotPlayBtn.setBackground(pillBg(f ? vyseOrange : Color.WHITE, f ? Color.WHITE : 0, 24));
+            spotPlayBtn.setTextColor(f ? Color.BLACK : Color.rgb(18, 22, 32));
+            spotPlayBtn.animate().scaleX(f ? 1.05f : 1f).scaleY(f ? 1.05f : 1f).setDuration(110).start();
+        });
+
+        final Button spotDlBtn = new Button(activity);
+        spotDlBtn.setText("⬇ Descargar");
+        spotDlBtn.setTextColor(Color.WHITE);
+        spotDlBtn.setTextSize(13);
+        spotDlBtn.setAllCaps(false);
+        spotDlBtn.setFocusable(true);
+        spotDlBtn.setPadding(dp(14), dp(8), dp(14), dp(8));
+        spotDlBtn.setBackground(pillBg(Color.rgb(32, 42, 66), Color.rgb(65, 82, 118), 20));
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, dp(42));
+        dlp.setMargins(0, 0, dp(10), 0);
+        spotActions.addView(spotDlBtn, dlp);
+        spotDlBtn.setOnFocusChangeListener((v, f) -> {
+            spotDlBtn.setBackground(pillBg(f ? violet : Color.rgb(32, 42, 66), f ? Color.WHITE : Color.rgb(65, 82, 118), 20));
+        });
+
+        final Button spotSrcBtn = new Button(activity);
+        spotSrcBtn.setText("⚡ Fuentes");
+        spotSrcBtn.setTextColor(Color.WHITE);
+        spotSrcBtn.setTextSize(13);
+        spotSrcBtn.setAllCaps(false);
+        spotSrcBtn.setFocusable(true);
+        spotSrcBtn.setPadding(dp(14), dp(8), dp(14), dp(8));
+        spotSrcBtn.setBackground(pillBg(Color.rgb(32, 42, 66), Color.rgb(65, 82, 118), 20));
+        spotActions.addView(spotSrcBtn, new LinearLayout.LayoutParams(-2, dp(42)));
+        spotSrcBtn.setOnFocusChangeListener((v, f) -> {
+            spotSrcBtn.setBackground(pillBg(f ? violet : Color.rgb(32, 42, 66), f ? Color.WHITE : Color.rgb(65, 82, 118), 20));
+        });
+
+        // 2. Línea cronológica horizontal conectada (●———●———●)
+        View connectorLine = new View(activity);
+        connectorLine.setBackgroundColor(Color.rgb(75, 86, 112));
+        FrameLayout.LayoutParams lineLp = new FrameLayout.LayoutParams(-1, dp(2), Gravity.TOP);
+        lineLp.setMargins(dp(22), dp(13), dp(22), 0);
+        timelineTrackWrap.addView(connectorLine, lineLp);
+
+        LinearLayout nodesRow = new LinearLayout(activity);
+        nodesRow.setOrientation(LinearLayout.HORIZONTAL);
+        nodesRow.setGravity(Gravity.CENTER_VERTICAL);
+        timelineTrackWrap.addView(nodesRow, new FrameLayout.LayoutParams(-2, -2));
+
+        final List<View> dotViews = new ArrayList<>();
+        final List<TextView> numLabels = new ArrayList<>();
+        final int[] activeIdx = new int[]{0};
+
+        // Elegir por defecto el primer episodio no visto (o el último con progreso)
+        for (int i = 0; i < slice.size(); i++) {
+            ZappCatalogEngine.EpisodeCard epCand = slice.get(i);
+            String epId = entry.title + " · T" + seasonNum + " E" + epCand.episode;
+            if (!PlaybackEngine.isWatched(activity, epId)) {
+                activeIdx[0] = i;
+                break;
+            }
         }
+
+        final Runnable[] updateSpotlight = new Runnable[1];
+        updateSpotlight[0] = () -> {
+            int idx = Math.max(0, Math.min(activeIdx[0], slice.size() - 1));
+            ZappCatalogEngine.EpisodeCard ep = slice.get(idx);
+            String playLabel = entry.title + " · T" + seasonNum + " E" + ep.episode + " · " + ep.title;
+            String epId = entry.title + " · T" + seasonNum + " E" + ep.episode;
+            boolean isWatched = PlaybackEngine.isWatched(activity, epId) || PlaybackEngine.isWatched(activity, playLabel);
+            PlaybackEngine.PlaybackProgress prog = PlaybackEngine.getProgress(activity, epId);
+            int pct = prog != null ? prog.getPercentage() : 0;
+
+            String thumbUrl = (ep.thumbUrl != null && !ep.thumbUrl.isEmpty()) ? ep.thumbUrl : entry.poster;
+            loadPoster(activity, spotThumb, thumbUrl);
+            watermarkNum.setText(String.format(Locale.US, "%02d", ep.episode));
+            spotCode.setText(String.format(Locale.US, "T%02d  ·  E%02d", seasonNum, ep.episode));
+
+            String cleanTitle = (ep.title != null && !ep.title.trim().isEmpty()
+                    && !"null".equalsIgnoreCase(ep.title.trim())) ? ep.title.trim() : ("Episodio " + ep.episode);
+            spotTitle.setText(cleanTitle);
+
+            StringBuilder metaSb = new StringBuilder();
+            if (ep.airDate != null && !ep.airDate.isEmpty()) metaSb.append(ep.airDate);
+            if (ep.runtime > 0) {
+                if (metaSb.length() > 0) metaSb.append("   ·   ");
+                metaSb.append(ep.runtime).append(" min");
+            }
+            if (isWatched) {
+                if (metaSb.length() > 0) metaSb.append("   ·   ");
+                metaSb.append("✓ Visto");
+            } else if (pct > 0) {
+                if (metaSb.length() > 0) metaSb.append("   ·   ");
+                metaSb.append(pct).append("% visto");
+            }
+            spotMeta.setText(metaSb.toString());
+
+            String syn = (ep.overview != null && !ep.overview.isEmpty() && !"null".equalsIgnoreCase(ep.overview.trim()))
+                    ? ep.overview.trim()
+                    : ("Capítulo " + ep.episode + " de la temporada " + seasonNum + " de " + entry.title + ".");
+            spotSynopsis.setText(syn);
+
+            spotWatchedBadge.setVisibility(isWatched ? View.VISIBLE : View.GONE);
+            if (!isWatched && pct > 0) {
+                spotProgTrack.setVisibility(View.VISIBLE);
+                spotProgFill.setLayoutParams(new FrameLayout.LayoutParams(Math.max(dp(6), (thumbW * pct) / 100), -1));
+            } else {
+                spotProgTrack.setVisibility(View.GONE);
+            }
+
+            spotPlayBtn.setText(pct > 0 && !isWatched ? ("▶  Continuar E" + ep.episode) : ("▶  Reproducir E" + ep.episode));
+            spotPlayBtn.setOnClickListener(v -> host.play(entry, seasonNum, ep.episode, playLabel));
+            spotDlBtn.setOnClickListener(v -> host.download(entry, seasonNum, ep.episode, playLabel));
+            spotSrcBtn.setOnClickListener(v -> showSourceSelectionDialog(entry, seasonNum, ep.episode));
+
+            // Actualizar estado visual de los puntos en la línea cronológica
+            for (int i = 0; i < dotViews.size(); i++) {
+                boolean isSel = (i == idx);
+                ZappCatalogEngine.EpisodeCard epI = slice.get(i);
+                String idI = entry.title + " · T" + seasonNum + " E" + epI.episode;
+                boolean wI = PlaybackEngine.isWatched(activity, idI);
+                View dot = dotViews.get(i);
+                int dotColor = isSel ? vyseOrange : (wI ? Color.rgb(74, 222, 128) : Color.rgb(145, 155, 175));
+                GradientDrawable dg = new GradientDrawable();
+                dg.setShape(GradientDrawable.OVAL);
+                dg.setColor(dotColor);
+                if (isSel) {
+                    dg.setStroke(dp(3), Color.WHITE);
+                }
+                dot.setBackground(dg);
+                int sz = isSel ? dp(20) : dp(12);
+                LinearLayout.LayoutParams dl = (LinearLayout.LayoutParams) dot.getLayoutParams();
+                if (dl != null) {
+                    dl.width = sz;
+                    dl.height = sz;
+                    dl.topMargin = isSel ? dp(4) : dp(8);
+                    dl.bottomMargin = isSel ? dp(4) : dp(8);
+                    dot.setLayoutParams(dl);
+                }
+                TextView nl = numLabels.get(i);
+                nl.setTextColor(isSel ? Color.WHITE : (wI ? Color.rgb(120, 220, 160) : Color.rgb(140, 150, 172)));
+                nl.setTypeface(null, isSel ? Typeface.BOLD : Typeface.NORMAL);
+            }
+        };
+
+        for (int i = 0; i < slice.size(); i++) {
+            final int nodeIndex = i;
+            final ZappCatalogEngine.EpisodeCard ep = slice.get(i);
+            final String playLabel = entry.title + " · T" + seasonNum + " E" + ep.episode + " · " + ep.title;
+
+            LinearLayout node = new LinearLayout(activity);
+            node.setOrientation(LinearLayout.VERTICAL);
+            node.setGravity(Gravity.CENTER_HORIZONTAL);
+            node.setFocusable(true);
+            node.setClickable(true);
+            node.setPadding(dp(8), 0, dp(8), dp(4));
+
+            View dot = new View(activity);
+            LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(12), dp(12));
+            dotLp.topMargin = dp(8);
+            dotLp.bottomMargin = dp(8);
+            node.addView(dot, dotLp);
+
+            TextView numTv = new TextView(activity);
+            numTv.setText(String.valueOf(ep.episode));
+            numTv.setTextSize(12);
+            numTv.setGravity(Gravity.CENTER);
+            numTv.setTextColor(Color.rgb(145, 155, 175));
+            node.addView(numTv);
+
+            dotViews.add(dot);
+            numLabels.add(numTv);
+
+            LinearLayout.LayoutParams nodeLp = new LinearLayout.LayoutParams(dp(46), -2);
+            nodesRow.addView(node, nodeLp);
+
+            node.setOnFocusChangeListener((v, focused) -> {
+                if (focused) {
+                    activeIdx[0] = nodeIndex;
+                    updateSpotlight[0].run();
+                    int targetX = Math.max(0, v.getLeft() - (timelineScroll.getWidth() / 2) + (v.getWidth() / 2));
+                    timelineScroll.smoothScrollTo(targetX, 0);
+                }
+            });
+            node.setOnClickListener(v -> {
+                if (activeIdx[0] != nodeIndex) {
+                    activeIdx[0] = nodeIndex;
+                    updateSpotlight[0].run();
+                } else {
+                    host.play(entry, seasonNum, ep.episode, playLabel);
+                }
+            });
+        }
+
+        updateSpotlight[0].run();
     }
 
     private View createEpisodeCardView(CatalogData.Entry entry, int seasonNum, ZappCatalogEngine.EpisodeCard ep) {

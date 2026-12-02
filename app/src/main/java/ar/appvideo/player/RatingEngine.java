@@ -45,21 +45,27 @@ public final class RatingEngine {
         public final int votes;
         public final String imdbId;
         public final String overview;
+        public final int year;
 
         public RatingInfo(double score, String source, int votes) {
-            this(score, source, votes, "", "");
+            this(score, source, votes, "", "", 0);
         }
 
         public RatingInfo(double score, String source, int votes, String imdbId) {
-            this(score, source, votes, imdbId, "");
+            this(score, source, votes, imdbId, "", 0);
         }
 
         public RatingInfo(double score, String source, int votes, String imdbId, String overview) {
+            this(score, source, votes, imdbId, overview, 0);
+        }
+
+        public RatingInfo(double score, String source, int votes, String imdbId, String overview, int year) {
             this.score = score > 0.0 ? Math.round(score * 10.0) / 10.0 : 0.0;
             this.source = (source != null && !source.isEmpty()) ? source : "TMDB";
             this.votes = votes;
             this.imdbId = imdbId != null ? imdbId : "";
             this.overview = overview != null ? overview.trim() : "";
+            this.year = year > 1900 ? year : 0;
         }
 
         public boolean hasScore() {
@@ -160,7 +166,7 @@ public final class RatingEngine {
 
     private static void registerMemory(String title, int year, boolean isSeries, double score, String source, int votes,
             String imdbId) {
-        RatingInfo info = new RatingInfo(score, source, votes, imdbId);
+        RatingInfo info = new RatingInfo(score, source, votes, imdbId, "", year);
         String key = makeKey(title, year, isSeries);
         MEMORY_CACHE.put(key, info);
         MEMORY_CACHE.put(cleanTitle(title), info);
@@ -196,7 +202,8 @@ public final class RatingEngine {
                             item.optString("source", "TMDB"),
                             item.optInt("votes", 0),
                             item.optString("imdb", ""),
-                            item.optString("overview", "")));
+                            item.optString("overview", ""),
+                            item.optInt("year", 0)));
                 }
             }
         } catch (Exception ignored) {
@@ -210,8 +217,12 @@ public final class RatingEngine {
         if (entry.rating > 0.0) {
             String src = entry.tvmazeId > 0 ? "TVMaze" : "TMDB";
             String ov = (entry.overview != null) ? entry.overview : "";
-            RatingInfo info = new RatingInfo(entry.rating, src, 0, "", ov);
-            recordRating(ctx, entry.title, entry.year, !entry.isMovie(), entry.rating, src, 0, "", ov);
+            RatingInfo info = new RatingInfo(entry.rating, src, 0, "", ov, entry.year);
+            String key = makeKey(entry.title, entry.year, !entry.isMovie());
+            if (!MEMORY_CACHE.containsKey(key)) {
+                MEMORY_CACHE.put(key, info);
+                MEMORY_CACHE.put(cleanTitle(entry.title), info);
+            }
             return info;
         }
         return getRating(entry.title, entry.year, !entry.isMovie(), ctx);
@@ -246,28 +257,37 @@ public final class RatingEngine {
             return;
         init(ctx);
         String key = makeKey(title, year, isSeries);
-        RatingInfo info = new RatingInfo(score, source != null ? source : "TMDB", votes, imdbId, overview);
+        RatingInfo info = new RatingInfo(score, source != null ? source : "TMDB", votes, imdbId, overview, year);
         MEMORY_CACHE.put(key, info);
         MEMORY_CACHE.put(cleanTitle(title), info);
 
         if (ctx != null) {
-            try {
-                SharedPreferences sp = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-                String jsonStr = sp.getString(KEY_CACHE, "{}");
-                JSONObject obj = new JSONObject(jsonStr);
-                JSONObject it = new JSONObject();
-                it.put("score", info.score);
-                it.put("source", info.source);
-                it.put("votes", info.votes);
-                it.put("imdb", info.imdbId);
-                if (info.overview != null && !info.overview.isEmpty()) {
-                    it.put("overview", info.overview);
+            final Context appCtx = ctx.getApplicationContext();
+            final String cleanKey = cleanTitle(title);
+            EXECUTOR.execute(() -> {
+                synchronized (RatingEngine.class) {
+                    try {
+                        SharedPreferences sp = appCtx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+                        String jsonStr = sp.getString(KEY_CACHE, "{}");
+                        JSONObject obj = new JSONObject(jsonStr);
+                        JSONObject it = new JSONObject();
+                        it.put("score", info.score);
+                        it.put("source", info.source);
+                        it.put("votes", info.votes);
+                        it.put("imdb", info.imdbId);
+                        if (info.year > 1900) {
+                            it.put("year", info.year);
+                        }
+                        if (info.overview != null && !info.overview.isEmpty()) {
+                            it.put("overview", info.overview);
+                        }
+                        obj.put(key, it);
+                        obj.put(cleanKey, it);
+                        sp.edit().putString(KEY_CACHE, obj.toString()).apply();
+                    } catch (Exception ignored) {
+                    }
                 }
-                obj.put(key, it);
-                obj.put(cleanTitle(title), it);
-                sp.edit().putString(KEY_CACHE, obj.toString()).apply();
-            } catch (Exception ignored) {
-            }
+            });
         }
     }
 
@@ -390,8 +410,9 @@ public final class RatingEngine {
                     rawEntry.setOverview(resolved.overview);
                 }
 
+                int effectiveYear = resolved.year > 1900 ? resolved.year : year;
                 // Guardar en caché persistente para no volver a consultar
-                recordRating(ctx, title, year, isSeries, resolved.score, resolved.source, resolved.votes,
+                recordRating(ctx, title, effectiveYear, isSeries, resolved.score, resolved.source, resolved.votes,
                         resolved.imdbId, resolved.overview);
             } catch (Exception e) {
                 resolved = new RatingInfo(0.0, "", 0);
@@ -459,7 +480,7 @@ public final class RatingEngine {
                     JSONObject ext = s.optJSONObject("externals");
                     String imdb = ext != null ? ext.optString("imdb", "") : "";
                     if (avg > 0.0) {
-                        return new RatingInfo(avg, "TVMaze", 0, imdb, "");
+                        return new RatingInfo(avg, "TVMaze", 0, imdb, "", sYear);
                     }
                 }
             }
@@ -514,6 +535,15 @@ public final class RatingEngine {
                     int count = bestObj.optInt("vote_count", 0);
                     String overview = bestObj.optString("overview", "").trim();
                     long id = bestObj.optLong("id", tmdbId);
+                    String dateStr = isSeries ? bestObj.optString("first_air_date", "")
+                            : bestObj.optString("release_date", "");
+                    int foundYear = targetYear > 1900 ? targetYear : 0;
+                    if (dateStr.length() >= 4) {
+                        try {
+                            foundYear = Integer.parseInt(dateStr.substring(0, 4));
+                        } catch (Exception ignored) {
+                        }
+                    }
 
                     // Si la sinopsis en espanol mexicano vino vacia, intentar con espanol
                     // internacional
@@ -542,7 +572,7 @@ public final class RatingEngine {
                     }
 
                     if (vote > 0.0 || !overview.isEmpty()) {
-                        return new RatingInfo(vote, "TMDB", count, String.valueOf(id), overview);
+                        return new RatingInfo(vote, "TMDB", count, String.valueOf(id), overview, foundYear);
                     }
                 }
             } catch (Exception ignored) {
@@ -616,7 +646,7 @@ public final class RatingEngine {
                 String imdb = bestCand.isNull("imdb_id") ? "" : bestCand.optString("imdb_id", "");
                 String ov = bestCand.isNull("overview") ? "" : bestCand.optString("overview", "").trim();
                 if (vote > 0.0 || !ov.isEmpty()) {
-                    return new RatingInfo(vote, "TMDB", bestCand.optInt("ratings_count", 0), imdb, ov);
+                    return new RatingInfo(vote, "TMDB", bestCand.optInt("ratings_count", 0), imdb, ov, bestCand.optInt("year", 0));
                 }
             }
         } catch (Exception ignored) {

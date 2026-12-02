@@ -53,12 +53,58 @@ public class MainActivity extends Activity {
     private LinearLayout root;
     private int returnScrollY = 0;
     private String returnCarouselId = "";
+    private String returnHomeCarouselId = "";
+    private int returnHomeHorizontalScrollX = 0;
+    private String returnHomeClickedTitle = "";
+    private int returnHomeCardIndex = -1;
+    private int returnSearchScrollY = 0;
+    private String returnSearchClickedTitle = "";
     private int returnGridScrollY = 0;
     private String returnGridLastClickedTitle = "";
     private ScrollView currentCategoryGridScroll = null;
     private GridLayout currentCategoryGridLayout = null;
     private String searchFilterKind = "all";
     private String searchSortBy = "rating";
+    private int homeGeneration = 0;
+    private long splashShownAtMs = 0L;
+
+    // Caché en memoria de carruseles y última búsqueda para navegación instantánea y estable
+    private static final java.util.Map<String, java.util.List<PosterItem>> LIVE_ROW_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<String, Long> LIVE_ROW_CACHE_TIME = new java.util.concurrent.ConcurrentHashMap<>();
+    private String lastCachedSearchQuery = "";
+    private boolean lastCachedSearchGlobal = true;
+    private String lastCachedSearchProvider = "";
+    private ZappCatalogEngine.GlobalSearchResult lastCachedSearchResult = null;
+    private final java.util.concurrent.ExecutorService searchExecutor = java.util.concurrent.Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "leotv-search");
+        t.setDaemon(true);
+        return t;
+    });
+    private java.util.concurrent.Future<?> pendingSearchTask = null;
+
+    private void stopHeroSlideshow() {
+        if (heroSlideHandler != null && heroSlideRunnable != null) {
+            heroSlideHandler.removeCallbacks(heroSlideRunnable);
+        }
+        heroSlideRunnable = null;
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            CatalogBrowser.trimMemory();
+        }
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            CatalogBrowser.clearMemoryCache();
+        }
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        CatalogBrowser.clearMemoryCache();
+    }
 
     private ScrollView pageScroll;
     private TextView status;
@@ -4478,19 +4524,26 @@ public class MainActivity extends Activity {
             posterWrap.addView(resumeBadge, rblp);
         }
 
-        final int y = item.year > 0 ? item.year : extractYearFromTitle(item.title);
-        final String yStr = y > 0 ? "  ·  " + y : "";
+        final int y = item.year > 1900 ? item.year : extractYearFromTitle(item.title);
         RatingEngine.RatingInfo rInfo = RatingEngine.getRating(item.title, item.year, item.isSeries, this);
+        final int initYear = y > 1900 ? y : rInfo.year;
+        final String initYStr = initYear > 1900 ? "  ·  " + initYear : "";
         final TextView meta;
         if (rInfo.hasScore()) {
-            meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s%s", rInfo.score, rInfo.source, yStr), 12,
+            meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s%s", rInfo.score, rInfo.source, initYStr), 12,
                     Color.rgb(245, 197, 66));
         } else {
-            meta = text(y > 0 ? "Sin calificación" + yStr : "Sin calificación", 12, Color.rgb(170, 180, 195));
+            meta = text(initYear > 1900 ? "Sin calificación" + initYStr : "Sin calificación", 12, Color.rgb(170, 180, 195));
             RatingEngine.resolveRatingAsync(item.title, item.year, item.isSeries, item.rawEntry, this, r -> {
-                if (r != null && r.hasScore()) {
-                    meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s", r.score, r.source, yStr));
-                    meta.setTextColor(Color.rgb(245, 197, 66));
+                if (r != null) {
+                    int ry = initYear > 1900 ? initYear : r.year;
+                    String yPart = ry > 1900 ? "  ·  " + ry : "";
+                    if (r.hasScore()) {
+                        meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s", r.score, r.source, yPart));
+                        meta.setTextColor(Color.rgb(245, 197, 66));
+                    } else if (ry > 1900) {
+                        meta.setText("Sin calificación" + yPart);
+                    }
                 }
             });
         }
@@ -4505,6 +4558,7 @@ public class MainActivity extends Activity {
         title.setPadding(4, 0, 4, 4);
         card.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
+        card.setTag("card:" + (item.title != null ? item.title : ""));
         card.setOnFocusChangeListener((v, focused) -> {
             GradientDrawable fBg = new GradientDrawable();
             fBg.setColor(focused ? Color.rgb(22, 26, 36) : Color.TRANSPARENT);
@@ -4519,7 +4573,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        card.setOnClickListener(v -> onPosterClicked(item));
+        card.setOnClickListener(v -> onPosterClicked(item, v));
         attachRailNavigation(card);
         return card;
     }
@@ -4576,19 +4630,26 @@ public class MainActivity extends Activity {
         }
         card.addView(posterWrap, new LinearLayout.LayoutParams(168, 242));
 
-        final int y = item.year > 0 ? item.year : extractYearFromTitle(item.title);
-        final String yStr = y > 0 ? "  ·  " + y : "";
+        final int y = item.year > 1900 ? item.year : extractYearFromTitle(item.title);
         RatingEngine.RatingInfo rInfo = RatingEngine.getRating(item.title, item.year, item.isSeries, this);
+        final int initYear = y > 1900 ? y : rInfo.year;
+        final String initYStr = initYear > 1900 ? "  ·  " + initYear : "";
         final TextView meta;
         if (rInfo.hasScore()) {
-            meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s%s", rInfo.score, rInfo.source, yStr), 11,
+            meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s%s", rInfo.score, rInfo.source, initYStr), 11,
                     Color.rgb(245, 197, 66));
         } else {
-            meta = text(y > 0 ? "Sin calificación" + yStr : "Sin calificación", 11, Color.rgb(170, 180, 195));
+            meta = text(initYear > 1900 ? "Sin calificación" + initYStr : "Sin calificación", 11, Color.rgb(170, 180, 195));
             RatingEngine.resolveRatingAsync(item.title, item.year, item.isSeries, item.rawEntry, this, r -> {
-                if (r != null && r.hasScore()) {
-                    meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s", r.score, r.source, yStr));
-                    meta.setTextColor(Color.rgb(245, 197, 66));
+                if (r != null) {
+                    int ry = initYear > 1900 ? initYear : r.year;
+                    String yPart = ry > 1900 ? "  ·  " + ry : "";
+                    if (r.hasScore()) {
+                        meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s", r.score, r.source, yPart));
+                        meta.setTextColor(Color.rgb(245, 197, 66));
+                    } else if (ry > 1900) {
+                        meta.setText("Sin calificación" + yPart);
+                    }
                 }
             });
         }
@@ -4604,6 +4665,7 @@ public class MainActivity extends Activity {
         card.addView(title, new LinearLayout.LayoutParams(168, -2));
 
         wrap.addView(card);
+        wrap.setTag("card:" + (item.title != null ? item.title : ""));
 
         wrap.setOnFocusChangeListener((v, focused) -> {
             GradientDrawable fBg = new GradientDrawable();
@@ -4619,7 +4681,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        wrap.setOnClickListener(v -> onPosterClicked(item));
+        wrap.setOnClickListener(v -> onPosterClicked(item, v));
         attachRailNavigation(wrap);
         return wrap;
     }
@@ -4641,6 +4703,8 @@ public class MainActivity extends Activity {
         LinearLayout rail = new LinearLayout(this);
         rail.setOrientation(LinearLayout.HORIZONTAL);
         rail.setPadding(6, 4, 28, 10);
+        rail.setTag("rail_top10");
+        scroller.setTag("hscroll_top10");
         int rank = 1;
         for (PosterItem it : items) {
             rail.addView(createTop10PosterCard(it, rank++));
@@ -4653,11 +4717,36 @@ public class MainActivity extends Activity {
     }
 
     private void onPosterClicked(PosterItem item) {
+        onPosterClicked(item, null);
+    }
+
+    private void onPosterClicked(PosterItem item, android.view.View sourceView) {
+        if (item == null)
+            return;
         if ("category_grid".equals(page) && currentCategoryGridScroll != null) {
             returnGridScrollY = currentCategoryGridScroll.getScrollY();
             returnGridLastClickedTitle = item.title;
+        } else if ("search".equals(page)) {
+            returnSearchScrollY = pageScroll != null ? pageScroll.getScrollY() : 0;
+            returnSearchClickedTitle = item.title != null ? item.title : "";
         } else if ("home".equals(page) && pageScroll != null) {
             returnScrollY = pageScroll.getScrollY();
+            returnCarouselId = "";
+            returnHomeClickedTitle = item.title != null ? item.title : "";
+            returnHomeCarouselId = "";
+            returnHomeHorizontalScrollX = 0;
+            returnHomeCardIndex = -1;
+            if (sourceView != null && sourceView.getParent() instanceof LinearLayout) {
+                LinearLayout rail = (LinearLayout) sourceView.getParent();
+                returnHomeCardIndex = rail.indexOfChild(sourceView);
+                Object rTag = rail.getTag();
+                if (rTag instanceof String && ((String) rTag).startsWith("rail_")) {
+                    returnHomeCarouselId = ((String) rTag).substring(5);
+                }
+                if (rail.getParent() instanceof android.widget.HorizontalScrollView) {
+                    returnHomeHorizontalScrollX = ((android.widget.HorizontalScrollView) rail.getParent()).getScrollX();
+                }
+            }
         }
         if ("Demo".equals(item.providerName)) {
             openChannel("Demo");
@@ -4675,61 +4764,82 @@ public class MainActivity extends Activity {
             openEntryDetail(item.rawEntry);
             return;
         }
-        if (item.queryHint != null && !item.queryHint.isEmpty()) {
-            final String searchTitle = item.queryHint;
-            showStatus("Cargando ficha de " + searchTitle + "...");
-            videoResolvers.submit(() -> {
-                CatalogData.Entry found = null;
+        final String searchTitle = (item.queryHint != null && !item.queryHint.isEmpty()) ? item.queryHint : item.title;
+        showStatus("Cargando ficha de " + item.title + "...");
+        videoResolvers.submit(() -> {
+            CatalogData.Entry found = null;
+            // 1. Coincidencia estricta en CineHax (nunca abrir un título ajeno ni saltar al buscador)
+            try {
+                CatalogData.CatalogPage cp = CineHaxProvider.catalog(item.isSeries ? "serie" : "movie", searchTitle, 1);
+                if (cp != null && cp.entries != null) {
+                    for (CatalogData.Entry e : cp.entries) {
+                        if (isTitleMatch(item.title, e.title, e.originalTitle)
+                                || isTitleMatch(searchTitle, e.title, e.originalTitle)) {
+                            found = e;
+                            break;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            // 2. Si no estuvo en CineHax, buscar ficha exacta en TMDB Español
+            if (found == null) {
                 try {
-                    CatalogData.CatalogPage cp = CineHaxProvider.catalog(item.isSeries ? "serie" : "movie", searchTitle, 1);
-                    if (cp != null && cp.entries != null && !cp.entries.isEmpty()) {
-                        for (CatalogData.Entry e : cp.entries) {
-                            if (isTitleMatch(searchTitle, e.title, e.originalTitle)) {
+                    java.util.List<CatalogData.Entry> tmdbList = ZappCatalogEngine.searchTmdbMultiSpanish(item.title);
+                    for (CatalogData.Entry e : tmdbList) {
+                        if (e.isMovie() != item.isSeries && (isTitleMatch(item.title, e.title, e.originalTitle)
+                                || isTitleMatch(searchTitle, e.title, e.originalTitle))) {
+                            found = e;
+                            break;
+                        }
+                    }
+                    if (found == null) {
+                        for (CatalogData.Entry e : tmdbList) {
+                            if (isTitleMatch(item.title, e.title, e.originalTitle)) {
                                 found = e;
                                 break;
                             }
                         }
-                        if (found == null) {
-                            found = cp.entries.get(0);
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            // 3. Si es serie y aún no se halló, intentar TVMaze exacto
+            if (found == null && item.isSeries) {
+                try {
+                    java.util.List<CatalogData.Entry> tvList = ZappCatalogEngine.searchTvMazeShows(searchTitle);
+                    for (CatalogData.Entry e : tvList) {
+                        if (isTitleMatch(item.title, e.title, e.originalTitle)
+                                || isTitleMatch(searchTitle, e.title, e.originalTitle)) {
+                            found = e;
+                            break;
                         }
                     }
                 } catch (Exception ignored) {}
-                final CatalogData.Entry finalFound = found;
-                runOnUiThread(() -> {
-                    if (finalFound != null) {
-                        openEntryDetail(finalFound);
-                    } else {
-                        String targetProvider = (item.providerName != null && !item.providerName.isEmpty()
-                                && !"Catálogo Global TV".equals(item.providerName)) ? item.providerName : activeProvider;
-                        VideoProvider prov = VideoProviders.find(targetProvider);
-                        if (prov != null) {
-                            CatalogBrowser.State st = new CatalogBrowser.State();
-                            st.kind = item.isSeries ? "serie" : "movie";
-                            st.query = searchTitle;
-                            catalogStates.put(prov.name(), st);
-                            openChannel(prov.name());
-                        } else {
-                            openChannel(targetProvider);
-                        }
-                    }
-                });
-            });
-            return;
-        }
-        String targetProvider = (item.providerName != null && !item.providerName.isEmpty()
-                && !"Catálogo Global TV".equals(item.providerName)) ? item.providerName : activeProvider;
-        VideoProvider prov = VideoProviders.find(targetProvider);
-        if (prov != null) {
-            CatalogBrowser.State st = new CatalogBrowser.State();
-            st.kind = item.isSeries ? "serie" : "movie";
-            if (item.queryHint != null && !item.queryHint.isEmpty()) {
-                st.query = item.queryHint;
             }
-            catalogStates.put(prov.name(), st);
-            openChannel(prov.name());
-        } else {
-            openChannel(targetProvider);
-        }
+
+            // 4. Último recurso seguro: construir la ficha directa del título elegido (NUNCA saltar al buscador)
+            if (found == null) {
+                String safeProv = (item.providerName != null && !item.providerName.isEmpty()
+                        && !"Catálogo Global TV".equals(item.providerName)) ? item.providerName : activeProvider;
+                if (safeProv == null || safeProv.isEmpty()) safeProv = "CineHax";
+                found = new CatalogData.Entry(
+                        item.title,
+                        0,
+                        item.posterUrl != null ? item.posterUrl : "",
+                        item.posterUrl != null ? item.posterUrl : "",
+                        item.isSeries ? "serie" : "movie",
+                        item.year > 1900 ? item.year : 0,
+                        safeProv);
+            }
+
+            final CatalogData.Entry finalFound = found;
+            runOnUiThread(() -> {
+                if (!isDestroyed() && !isFinishing()) {
+                    openEntryDetail(finalFound);
+                }
+            });
+        });
     }
 
     private android.view.View createSeeAllCard(String categoryTitle, String providerName, String kind, String query,
@@ -5224,19 +5334,26 @@ public class MainActivity extends Activity {
         int posterH = (int) (cardWidth * 1.45f);
         card.addView(posterWrap, new LinearLayout.LayoutParams(-1, posterH));
 
-        final int y = item.year > 0 ? item.year : extractYearFromTitle(item.title);
-        final String yStr = y > 0 ? "  ·  " + y : "";
+        final int y = item.year > 1900 ? item.year : extractYearFromTitle(item.title);
         RatingEngine.RatingInfo rInfo = RatingEngine.getRating(item.title, item.year, item.isSeries, this);
+        final int initYear = y > 1900 ? y : rInfo.year;
+        final String initYStr = initYear > 1900 ? "  ·  " + initYear : "";
         final TextView meta;
         if (rInfo.hasScore()) {
-            meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s%s", rInfo.score, rInfo.source, yStr), 11,
+            meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s%s", rInfo.score, rInfo.source, initYStr), 11,
                     Color.rgb(245, 197, 66));
         } else {
-            meta = text(y > 0 ? "Sin calificación" + yStr : "Sin calificación", 11, Color.rgb(170, 180, 195));
+            meta = text(initYear > 1900 ? "Sin calificación" + initYStr : "Sin calificación", 11, Color.rgb(170, 180, 195));
             RatingEngine.resolveRatingAsync(item.title, item.year, item.isSeries, item.rawEntry, this, r -> {
-                if (r != null && r.hasScore()) {
-                    meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s", r.score, r.source, yStr));
-                    meta.setTextColor(Color.rgb(245, 197, 66));
+                if (r != null) {
+                    int ry = initYear > 1900 ? initYear : r.year;
+                    String yPart = ry > 1900 ? "  ·  " + ry : "";
+                    if (r.hasScore()) {
+                        meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s", r.score, r.source, yPart));
+                        meta.setTextColor(Color.rgb(245, 197, 66));
+                    } else if (ry > 1900) {
+                        meta.setText("Sin calificación" + yPart);
+                    }
                 }
             });
         }
@@ -5262,7 +5379,7 @@ public class MainActivity extends Activity {
             card.setElevation(focused ? 10f : 0f);
         });
 
-        card.setOnClickListener(v -> onPosterClicked(item));
+        card.setOnClickListener(v -> onPosterClicked(item, v));
         card.setOnKeyListener((v, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN)
                 return false;
@@ -5319,6 +5436,7 @@ public class MainActivity extends Activity {
         rail.setPadding(6, 4, 28, 10);
         if (carouselId != null && !carouselId.isEmpty()) {
             rail.setTag("rail_" + carouselId);
+            scroller.setTag("hscroll_" + carouselId);
         }
         for (PosterItem it : initialItems) {
             rail.addView(createPosterCard(it));
@@ -5447,9 +5565,88 @@ public class MainActivity extends Activity {
                 || t.contains("valor sentimental");
     }
 
+    private void applyLiveItemsToRail(LinearLayout rail, java.util.List<PosterItem> live,
+            String providerName, String kind, String query, boolean isPrimaryRow,
+            String categoryTitle, String carouselId) {
+        if (rail == null || live == null || live.isEmpty())
+            return;
+        android.widget.HorizontalScrollView scroller = (rail.getParent() instanceof android.widget.HorizontalScrollView)
+                ? (android.widget.HorizontalScrollView) rail.getParent() : null;
+        int prevScrollX = scroller != null ? scroller.getScrollX() : 0;
+        boolean hadFocus = rail.hasFocus();
+        int focusedIndex = -1;
+        Object focusedTag = null;
+        if (hadFocus) {
+            for (int i = 0; i < rail.getChildCount(); i++) {
+                android.view.View ch = rail.getChildAt(i);
+                if (ch.hasFocus()) {
+                    focusedIndex = i;
+                    focusedTag = ch.getTag();
+                    break;
+                }
+            }
+        }
+        rail.removeAllViews();
+        for (PosterItem item : live) {
+            rail.addView(createPosterCard(item));
+        }
+        if (providerName != null && !providerName.isEmpty() && !"SK Tech".equals(providerName)) {
+            rail.addView(createSeeAllCard(categoryTitle, providerName, kind, query, carouselId));
+        }
+
+        boolean isReturningToThisRow = carouselId != null && !carouselId.isEmpty()
+                && carouselId.equals(returnHomeCarouselId)
+                && returnHomeClickedTitle != null && !returnHomeClickedTitle.isEmpty();
+
+        if (isReturningToThisRow) {
+            final int targetScrollX = returnHomeHorizontalScrollX;
+            final String targetTitleTag = "card:" + returnHomeClickedTitle;
+            final int targetIdxFallback = returnHomeCardIndex;
+            rail.post(() -> {
+                if (scroller != null && targetScrollX > 0) {
+                    scroller.scrollTo(targetScrollX, 0);
+                }
+                android.view.View match = rail.findViewWithTag(targetTitleTag);
+                if (match != null) {
+                    match.requestFocus();
+                } else if (targetIdxFallback >= 0 && targetIdxFallback < rail.getChildCount()) {
+                    rail.getChildAt(targetIdxFallback).requestFocus();
+                }
+            });
+        } else if (hadFocus && rail.getChildCount() > 0) {
+            final int restoreX = prevScrollX;
+            final Object restoreTag = focusedTag;
+            final int restoreIdx = Math.max(0, Math.min(focusedIndex, rail.getChildCount() - 1));
+            rail.post(() -> {
+                if (scroller != null && restoreX > 0) {
+                    scroller.scrollTo(restoreX, 0);
+                }
+                android.view.View match = restoreTag != null ? rail.findViewWithTag(restoreTag) : null;
+                if (match != null) {
+                    match.requestFocus();
+                } else if (restoreIdx < rail.getChildCount()) {
+                    rail.getChildAt(restoreIdx).requestFocus();
+                }
+            });
+        } else if (isPrimaryRow && rail.getChildCount() > 0 && getCurrentFocus() == null
+                && (returnHomeClickedTitle == null || returnHomeClickedTitle.isEmpty())) {
+            rail.getChildAt(0).requestFocus();
+        }
+    }
+
     private void populateLiveRow(LinearLayout rail, String providerName, String kind, String query, int pageNum,
             int offset, boolean isPrimaryRow,
             String categoryTitle, String carouselId) {
+        final int gen = homeGeneration;
+        final String rowCacheKey = providerName + "|" + kind + "|" + query + "|" + pageNum + "|" + offset + "|" + carouselId;
+        Long cachedTs = LIVE_ROW_CACHE_TIME.get(rowCacheKey);
+        java.util.List<PosterItem> cachedList = LIVE_ROW_CACHE.get(rowCacheKey);
+        if (cachedList != null && !cachedList.isEmpty() && cachedTs != null
+                && (System.currentTimeMillis() - cachedTs) < 300_000L) {
+            applyLiveItemsToRail(rail, cachedList, providerName, kind, query, isPrimaryRow, categoryTitle, carouselId);
+            return;
+        }
+
         if ("YouTube+".equals(providerName) || "live_music".equals(carouselId)) {
             ROW_LOADER_EXECUTOR.execute(() -> {
                 try {
@@ -5462,13 +5659,11 @@ public class MainActivity extends Activity {
                             live.add(new PosterItem(e.title, e.year > 0 ? e.year : 2024, false, e.poster, "YouTube+", e.title, e));
                         }
                         if (!live.isEmpty()) {
+                            LIVE_ROW_CACHE.put(rowCacheKey, live);
+                            LIVE_ROW_CACHE_TIME.put(rowCacheKey, System.currentTimeMillis());
                             runOnUiThread(() -> {
-                                if (!page.equals("home") || isDestroyed()) return;
-                                rail.removeAllViews();
-                                for (PosterItem item : live) {
-                                    rail.addView(createPosterCard(item));
-                                }
-                                rail.addView(createSeeAllCard(categoryTitle, "YouTube+", kind, query, carouselId));
+                                if (!page.equals("home") || gen != homeGeneration || isDestroyed()) return;
+                                applyLiveItemsToRail(rail, live, "YouTube+", kind, query, isPrimaryRow, categoryTitle, carouselId);
                             });
                         }
                     }
@@ -5482,6 +5677,8 @@ public class MainActivity extends Activity {
             return;
         ROW_LOADER_EXECUTOR.execute(() -> {
             try {
+                if (gen != homeGeneration)
+                    return;
                 CatalogData.CatalogPage res = prov.catalog(kind, query, pageNum);
                 if (res == null || res.entries.isEmpty())
                     return;
@@ -5542,32 +5739,12 @@ public class MainActivity extends Activity {
                 }
                 if (live.isEmpty())
                     return;
+                LIVE_ROW_CACHE.put(rowCacheKey, live);
+                LIVE_ROW_CACHE_TIME.put(rowCacheKey, System.currentTimeMillis());
                 runOnUiThread(() -> {
-                    if (!page.equals("home") || isDestroyed())
+                    if (!page.equals("home") || gen != homeGeneration || isDestroyed())
                         return;
-                    boolean hadFocus = rail.hasFocus();
-                    int focusedIndex = -1;
-                    if (hadFocus) {
-                        for (int i = 0; i < rail.getChildCount(); i++) {
-                            if (rail.getChildAt(i).hasFocus()) {
-                                focusedIndex = i;
-                                break;
-                            }
-                        }
-                    }
-                    rail.removeAllViews();
-                    for (PosterItem item : live) {
-                        rail.addView(createPosterCard(item));
-                    }
-                    if (providerName != null && !providerName.isEmpty() && !"SK Tech".equals(providerName)) {
-                        rail.addView(createSeeAllCard(categoryTitle, providerName, kind, query, carouselId));
-                    }
-                    if (hadFocus && rail.getChildCount() > 0) {
-                        int targetIdx = Math.max(0, Math.min(focusedIndex, rail.getChildCount() - 1));
-                        rail.getChildAt(targetIdx).requestFocus();
-                    } else if (isPrimaryRow && rail.getChildCount() > 0 && getCurrentFocus() == null) {
-                        rail.getChildAt(0).requestFocus();
-                    }
+                    applyLiveItemsToRail(rail, live, providerName, kind, query, isPrimaryRow, categoryTitle, carouselId);
                 });
             } catch (Exception ignored) {
             }
@@ -7933,6 +8110,10 @@ public class MainActivity extends Activity {
             activeTab = "docs";
             home();
         });
+        addSideIcon(side, "🧸", "kids".equals(currentSection), "Kids / Infantil", () -> {
+            activeTab = "kids";
+            home();
+        });
         addSideIcon(side, "📺", "tv".equals(currentSection), "TV en vivo", this::showLiveTvStudio);
         addSideIcon(side, "❤️", "favorites".equals(currentSection), "Favoritos", this::showFavoritesPage);
         addSideIcon(side, "🔖", "watch_later".equals(currentSection), "Ver más tarde", this::showWatchLaterPage);
@@ -8028,6 +8209,13 @@ public class MainActivity extends Activity {
             st.selected = entry;
             if ("category_grid".equals(prevPage)) {
                 st.backStack.push(() -> showCategoryGridView(prevCatTitle, prevCatProv, prevCatKind, prevCatQuery));
+            } else if ("search".equals(prevPage)) {
+                final String savedQ = lastLunifiedQuery;
+                st.backStack.push(() -> showLunifiedSearch(savedQ));
+            } else if ("favorites".equals(prevPage)) {
+                st.backStack.push(this::showFavoritesPage);
+            } else if ("watch_later".equals(prevPage)) {
+                st.backStack.push(this::showWatchLaterPage);
             } else if ("home".equals(prevPage)) {
                 st.backStack.push(this::home);
             }
@@ -8062,12 +8250,15 @@ public class MainActivity extends Activity {
      * Erkenci Kuş <-> Pájaro Soñador) + Actores.
      */
     private void showLunifiedSearch(String initialQuery) {
+        stopHeroSlideshow();
         if (catalogBrowser != null) {
             catalogBrowser.dispose();
             catalogBrowser = null;
         }
         if (resolutionTask != null)
             resolutionTask.cancel(true);
+        if (pendingSearchTask != null)
+            pendingSearchTask.cancel(true);
         ++providerPlayRequest;
         providerLoading = false;
         page = "search";
@@ -8496,271 +8687,320 @@ public class MainActivity extends Activity {
 
     private void executeLunifiedQuery(String query, LinearLayout contentBody) {
         final int token = ++searchGeneration;
+        if (pendingSearchTask != null) {
+            pendingSearchTask.cancel(true);
+        }
         contentBody.removeAllViews();
 
+        final java.util.function.Consumer<ZappCatalogEngine.GlobalSearchResult> renderResult = result -> {
+            if (!page.equals("search") || token != searchGeneration || isDestroyed())
+                return;
+            lastCachedSearchQuery = query;
+            lastCachedSearchGlobal = globalSearchEnabled;
+            lastCachedSearchProvider = activeProvider != null ? activeProvider : "";
+            lastCachedSearchResult = result;
+
+            contentBody.removeAllViews();
+
+            LinearLayout topRow = new LinearLayout(this);
+            topRow.setOrientation(LinearLayout.HORIZONTAL);
+            topRow.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(-1, -2);
+            trLp.setMargins(0, 0, 0, 10);
+            contentBody.addView(topRow, trLp);
+
+            Button backCats = tvAction("←  Ver categorías", "", () -> {
+                lastLunifiedQuery = "";
+                returnSearchScrollY = 0;
+                returnSearchClickedTitle = "";
+                renderLunifiedTilesGrid(contentBody);
+            }, 210, 58);
+            topRow.addView(backCats);
+
+            String summary = "Resultados para \"" + query + "\"";
+            if (result.alternateQuery != null && !result.alternateQuery.isEmpty()
+                    && !result.alternateQuery.equalsIgnoreCase(query)) {
+                summary += "  (también buscado como: \"" + result.alternateQuery + "\")";
+            }
+            TextView sumText = text(summary, 18, Color.rgb(245, 197, 66));
+            sumText.setTypeface(null, Typeface.BOLD);
+            sumText.setPadding(12, 0, 0, 0);
+            topRow.addView(sumText);
+
+            // 1. Si hay actores que coinciden, mostrar carrusel de fichas de actores
+            if (!result.matchedActors.isEmpty()) {
+                TextView actTitle = text("ACTORES Y PERSONAS ENCONTRADAS", 16, Color.WHITE);
+                actTitle.setTypeface(null, Typeface.BOLD);
+                actTitle.setPadding(6, 8, 6, 6);
+                contentBody.addView(actTitle);
+
+                android.widget.HorizontalScrollView actScroll = new android.widget.HorizontalScrollView(this);
+                actScroll.setHorizontalScrollBarEnabled(false);
+                LinearLayout actRail = new LinearLayout(this);
+                actRail.setOrientation(LinearLayout.HORIZONTAL);
+                actRail.setPadding(6, 4, 20, 10);
+                for (ZappCatalogEngine.ActorItem actor : result.matchedActors) {
+                    actRail.addView(createSearchActorCard(actor));
+                }
+                actScroll.addView(actRail);
+                contentBody.addView(actScroll);
+            }
+
+            // 2. Resultados de películas y series agrupados por proveedor
+            if (result.byProvider.isEmpty() && result.matchedActors.isEmpty()) {
+                TextView empty = text("No se encontraron resultados para \"" + query
+                        + "\". Probá activando Búsqueda global o con otro término.", 17, Color.LTGRAY);
+                empty.setPadding(8, 16, 8, 16);
+                contentBody.addView(empty);
+                return;
+            }
+
+            java.util.LinkedHashMap<String, CatalogData.Entry> uniqueExact = new java.util.LinkedHashMap<>();
+            java.util.LinkedHashMap<String, CatalogData.Entry> uniqueTurkish = new java.util.LinkedHashMap<>();
+            java.util.LinkedHashMap<String, CatalogData.Entry> uniqueKDrama = new java.util.LinkedHashMap<>();
+            java.util.LinkedHashMap<String, CatalogData.Entry> uniqueLatino = new java.util.LinkedHashMap<>();
+            java.util.LinkedHashMap<String, CatalogData.Entry> uniqueAnime = new java.util.LinkedHashMap<>();
+            java.util.LinkedHashMap<String, CatalogData.Entry> uniqueSeries = new java.util.LinkedHashMap<>();
+            java.util.LinkedHashMap<String, CatalogData.Entry> uniqueMovies = new java.util.LinkedHashMap<>();
+
+            for (java.util.Map.Entry<String, java.util.List<CatalogData.Entry>> group : result.byProvider.entrySet()) {
+                String provName = group.getKey();
+                for (CatalogData.Entry e : group.getValue()) {
+                    String key = (e.title == null ? "" : e.title.trim().toLowerCase(java.util.Locale.ROOT));
+                    if (key.isEmpty())
+                        continue;
+                    if (provName.contains("Coincidencias Exactas")) {
+                        if (!uniqueExact.containsKey(key))
+                            uniqueExact.put(key, e);
+                        continue;
+                    }
+                    boolean isTurk = (provName.contains("Turcas") || provName.contains("Turco"))
+                            || isKnownTurkishShow(e.title);
+                    boolean isKDrama = provName.contains("Corea") || provName.contains("Dorama")
+                            || "DoramasFlix".equals(e.providerName);
+                    boolean isLatino = provName.contains("Latina") || provName.contains("Latino")
+                            || provName.contains("Colombia") || provName.contains("México")
+                            || "Canela TV".equals(e.providerName) || "SoloLatino".equals(e.providerName)
+                            || isKnownLatinShow(e.title);
+                    boolean isAnime = provName.contains("Anime") || provName.contains("Japón")
+                            || "LatAnime".equals(e.providerName) || "JKAnime".equals(e.providerName);
+
+                    if (isTurk) {
+                        if (!uniqueTurkish.containsKey(key))
+                            uniqueTurkish.put(key, e);
+                    } else if (isKDrama) {
+                        if (!uniqueKDrama.containsKey(key))
+                            uniqueKDrama.put(key, e);
+                    } else if (isLatino) {
+                        if (!uniqueLatino.containsKey(key))
+                            uniqueLatino.put(key, e);
+                    } else if (isAnime) {
+                        if (!uniqueAnime.containsKey(key))
+                            uniqueAnime.put(key, e);
+                    } else if (e.isMovie()) {
+                        if (!uniqueMovies.containsKey(key))
+                            uniqueMovies.put(key, e);
+                    } else {
+                        if (!uniqueSeries.containsKey(key))
+                            uniqueSeries.put(key, e);
+                    }
+                }
+            }
+
+            // Accesos rápidos temáticos para ampliar el catálogo en 6 columnas completas
+            String lowQ = query.toLowerCase(java.util.Locale.ROOT);
+            boolean qIsTurkish = lowQ.contains("turc") || lowQ.contains("turk");
+            boolean qIsAnime = lowQ.contains("anim") || lowQ.contains("japon") || lowQ.contains("manga")
+                    || lowQ.contains("shonen");
+            boolean qIsKDrama = lowQ.contains("corea") || lowQ.contains("dorama") || lowQ.contains("kdrama");
+            boolean qIsLatino = lowQ.contains("colomb") || lowQ.contains("mexic") || lowQ.contains("novela")
+                    || lowQ.contains("latin");
+
+            if (qIsTurkish || qIsAnime || qIsKDrama || qIsLatino) {
+                LinearLayout shortcutRow = new LinearLayout(this);
+                shortcutRow.setOrientation(LinearLayout.HORIZONTAL);
+                shortcutRow.setPadding(dp(6), dp(4), dp(6), dp(10));
+
+                if (qIsTurkish) {
+                    Button scBtn = tvAction("🇹🇷 Catálogo Completo Novelas Turcas (6 columnas)", "", () -> {
+                        showCategoryGridView("🇹🇷 Novelas y Series Turcas", "CineHax", "country:tr", "");
+                    }, 510, 50);
+                    shortcutRow.addView(scBtn);
+                }
+                if (qIsKDrama) {
+                    Button scBtn = tvAction("🇰🇷 Catálogo Completo K-Dramas (6 columnas)", "", () -> {
+                        showCategoryGridView("🇰🇷 K-Dramas y Series Coreanas", "CineHax", "country:kr", "");
+                    }, 480, 50);
+                    shortcutRow.addView(scBtn);
+                }
+                if (qIsLatino) {
+                    Button scBtn = tvAction("🇨🇴 🇲🇽 Series y Novelas Latinas (6 columnas)", "", () -> {
+                        showCategoryGridView("🇨🇴 🇲🇽 Series y Novelas Latinas", "CineHax", "country:co", "");
+                    }, 480, 50);
+                    shortcutRow.addView(scBtn);
+                }
+                if (qIsAnime) {
+                    Button scBtn = tvAction("🇯🇵 Catálogo Completo Anime (6 columnas)", "", () -> {
+                        showCategoryGridView("🇯🇵 Japón y Anime Popular", "CineHax", "genre:animacion", "");
+                    }, 460, 50);
+                    shortcutRow.addView(scBtn);
+                }
+                contentBody.addView(shortcutRow);
+            }
+
+            boolean firstFocused = false;
+
+            if (!uniqueExact.isEmpty()) {
+                java.util.List<PosterItem> items = new java.util.ArrayList<>();
+                for (CatalogData.Entry e : uniqueExact.values()) {
+                    String prov = (e.providerName != null && !e.providerName.isEmpty()) ? e.providerName
+                            : activeProvider;
+                    items.add(new PosterItem(e.title, e.year > 1900 ? e.year : 0, !e.isMovie(), e.poster, prov,
+                            e.title, e));
+                }
+                LinearLayout rail = addPosterRow(contentBody,
+                        "⭐  Coincidencias Exactas (" + items.size() + ")", items, "CineHax", "serie", query,
+                        "search_exact");
+                if (!firstFocused && rail.getChildCount() > 0) {
+                    firstFocused = true;
+                    rail.getChildAt(0).requestFocus();
+                }
+            }
+
+            if (!uniqueTurkish.isEmpty()) {
+                java.util.List<PosterItem> items = new java.util.ArrayList<>();
+                for (CatalogData.Entry e : uniqueTurkish.values()) {
+                    String prov = (e.providerName != null && !e.providerName.isEmpty()) ? e.providerName
+                            : activeProvider;
+                    items.add(new PosterItem(e.title, e.year > 1900 ? e.year : 0, true, e.poster, prov, e.title, e));
+                }
+                LinearLayout rail = addPosterRow(contentBody,
+                        "🇹🇷  Novelas y Series Turcas (" + items.size() + ")", items, "CineHax", "country:tr", "",
+                        "search_turkish");
+                if (!firstFocused && rail.getChildCount() > 0) {
+                    firstFocused = true;
+                    rail.getChildAt(0).requestFocus();
+                }
+            }
+
+            if (!uniqueKDrama.isEmpty()) {
+                java.util.List<PosterItem> items = new java.util.ArrayList<>();
+                for (CatalogData.Entry e : uniqueKDrama.values()) {
+                    String prov = (e.providerName != null && !e.providerName.isEmpty()) ? e.providerName
+                            : activeProvider;
+                    items.add(new PosterItem(e.title, e.year > 1900 ? e.year : 0, !e.isMovie(), e.poster, prov,
+                            e.title, e));
+                }
+                LinearLayout rail = addPosterRow(contentBody,
+                        "🇰🇷  K-Dramas y Series Coreanas (" + items.size() + ")", items, "CineHax", "country:kr",
+                        "", "search_kdrama");
+                if (!firstFocused && rail.getChildCount() > 0) {
+                    firstFocused = true;
+                    rail.getChildAt(0).requestFocus();
+                }
+            }
+
+            if (!uniqueLatino.isEmpty()) {
+                java.util.List<PosterItem> items = new java.util.ArrayList<>();
+                for (CatalogData.Entry e : uniqueLatino.values()) {
+                    String prov = (e.providerName != null && !e.providerName.isEmpty()) ? e.providerName
+                            : activeProvider;
+                    items.add(new PosterItem(e.title, e.year > 1900 ? e.year : 0, !e.isMovie(), e.poster, prov,
+                            e.title, e));
+                }
+                LinearLayout rail = addPosterRow(contentBody,
+                        "🇨🇴 🇲🇽 🇦🇷  Series y Novelas Latinas (" + items.size() + ")", items, "CineHax",
+                        "country:co", "", "search_latino");
+                if (!firstFocused && rail.getChildCount() > 0) {
+                    firstFocused = true;
+                    rail.getChildAt(0).requestFocus();
+                }
+            }
+
+            if (!uniqueAnime.isEmpty()) {
+                java.util.List<PosterItem> items = new java.util.ArrayList<>();
+                for (CatalogData.Entry e : uniqueAnime.values()) {
+                    String prov = (e.providerName != null && !e.providerName.isEmpty()) ? e.providerName
+                            : activeProvider;
+                    items.add(new PosterItem(e.title, e.year > 1900 ? e.year : 0, !e.isMovie(), e.poster, prov,
+                            e.title, e));
+                }
+                LinearLayout rail = addPosterRow(contentBody,
+                        "🌸  Anime y Animación Japonesa (" + items.size() + ")", items, "CineHax", "country:jp", "",
+                        "search_anime");
+                if (!firstFocused && rail.getChildCount() > 0) {
+                    firstFocused = true;
+                    rail.getChildAt(0).requestFocus();
+                }
+            }
+
+            if (!uniqueSeries.isEmpty()) {
+                java.util.List<PosterItem> items = new java.util.ArrayList<>();
+                for (CatalogData.Entry e : uniqueSeries.values()) {
+                    String prov = (e.providerName != null && !e.providerName.isEmpty()) ? e.providerName
+                            : activeProvider;
+                    items.add(new PosterItem(e.title, e.year > 1900 ? e.year : 0, true, e.poster, prov, e.title, e));
+                }
+                LinearLayout rail = addPosterRow(contentBody,
+                        "📺  Series de TV encontradas (" + items.size() + ")", items, "CineHax", "serie", query,
+                        "search_series");
+                if (!firstFocused && rail.getChildCount() > 0) {
+                    firstFocused = true;
+                    rail.getChildAt(0).requestFocus();
+                }
+            }
+
+            if (!uniqueMovies.isEmpty()) {
+                java.util.List<PosterItem> items = new java.util.ArrayList<>();
+                for (CatalogData.Entry e : uniqueMovies.values()) {
+                    String prov = (e.providerName != null && !e.providerName.isEmpty()) ? e.providerName
+                            : activeProvider;
+                    items.add(new PosterItem(e.title, e.year > 1900 ? e.year : 0, false, e.poster, prov, e.title, e));
+                }
+                LinearLayout rail = addPosterRow(contentBody, "🎬  Películas encontradas (" + items.size() + ")",
+                        items, "CineHax", "movie", query, "search_movies");
+                if (!firstFocused && rail.getChildCount() > 0) {
+                    firstFocused = true;
+                    rail.getChildAt(0).requestFocus();
+                }
+            }
+
+            if (returnSearchClickedTitle != null && !returnSearchClickedTitle.isEmpty()) {
+                final int savedY = returnSearchScrollY;
+                final String savedTag = "card:" + returnSearchClickedTitle;
+                contentBody.post(() -> {
+                    if (pageScroll != null && savedY > 0) {
+                        pageScroll.scrollTo(0, savedY);
+                    }
+                    android.view.View match = contentBody.findViewWithTag(savedTag);
+                    if (match != null) {
+                        match.requestFocus();
+                    }
+                });
+            }
+        };
+
+        // Si ya tenemos en caché esta misma búsqueda, mostrar de inmediato sin reconsultar
+        if (lastCachedSearchResult != null
+                && query.equalsIgnoreCase(lastCachedSearchQuery)
+                && globalSearchEnabled == lastCachedSearchGlobal
+                && (activeProvider == null ? "" : activeProvider).equals(lastCachedSearchProvider)) {
+            renderResult.accept(lastCachedSearchResult);
+            return;
+        }
+
         String modeLabel = globalSearchEnabled
-                ? "Búsqueda global activa (todos los proveedores + títulos alternativos y actores)"
+                ? "Búsqueda global activa (TMDB Español + todos los proveedores y actores)"
                 : ("Búsqueda en proveedor actual (" + activeProvider + ")");
         TextView statusLine = text("Buscando \"" + query + "\" · " + modeLabel + "...", 16, Color.rgb(200, 210, 228));
         statusLine.setPadding(6, 6, 6, 12);
         contentBody.addView(statusLine);
 
-        new Thread(() -> {
+        pendingSearchTask = searchExecutor.submit(() -> {
             final ZappCatalogEngine.GlobalSearchResult result = ZappCatalogEngine.searchUnified(query,
                     globalSearchEnabled, activeProvider);
-            runOnUiThread(() -> {
-                if (!page.equals("search") || token != searchGeneration || isDestroyed())
-                    return;
-                contentBody.removeAllViews();
-
-                LinearLayout topRow = new LinearLayout(this);
-                topRow.setOrientation(LinearLayout.HORIZONTAL);
-                topRow.setGravity(Gravity.CENTER_VERTICAL);
-                LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(-1, -2);
-                trLp.setMargins(0, 0, 0, 10);
-                contentBody.addView(topRow, trLp);
-
-                Button backCats = tvAction("←  Ver categorías", "", () -> {
-                    lastLunifiedQuery = "";
-                    renderLunifiedTilesGrid(contentBody);
-                }, 210, 58);
-                topRow.addView(backCats);
-
-                String summary = "Resultados para \"" + query + "\"";
-                if (result.alternateQuery != null && !result.alternateQuery.isEmpty()
-                        && !result.alternateQuery.equalsIgnoreCase(query)) {
-                    summary += "  (también buscado como: \"" + result.alternateQuery + "\")";
-                }
-                TextView sumText = text(summary, 18, Color.rgb(245, 197, 66));
-                sumText.setTypeface(null, Typeface.BOLD);
-                sumText.setPadding(12, 0, 0, 0);
-                topRow.addView(sumText);
-
-                // 1. Si hay actores que coinciden, mostrar carrusel de fichas de actores
-                if (!result.matchedActors.isEmpty()) {
-                    TextView actTitle = text("ACTORES Y PERSONAS ENCONTRADAS", 16, Color.WHITE);
-                    actTitle.setTypeface(null, Typeface.BOLD);
-                    actTitle.setPadding(6, 8, 6, 6);
-                    contentBody.addView(actTitle);
-
-                    android.widget.HorizontalScrollView actScroll = new android.widget.HorizontalScrollView(this);
-                    actScroll.setHorizontalScrollBarEnabled(false);
-                    LinearLayout actRail = new LinearLayout(this);
-                    actRail.setOrientation(LinearLayout.HORIZONTAL);
-                    actRail.setPadding(6, 4, 20, 10);
-                    for (ZappCatalogEngine.ActorItem actor : result.matchedActors) {
-                        actRail.addView(createSearchActorCard(actor));
-                    }
-                    actScroll.addView(actRail);
-                    contentBody.addView(actScroll);
-                }
-
-                // 2. Resultados de películas y series agrupados por proveedor
-                if (result.byProvider.isEmpty() && result.matchedActors.isEmpty()) {
-                    TextView empty = text("No se encontraron resultados para \"" + query
-                            + "\". Probá activando Búsqueda global o con otro término.", 17, Color.LTGRAY);
-                    empty.setPadding(8, 16, 8, 16);
-                    contentBody.addView(empty);
-                    return;
-                }
-
-                // 2. Unificar y re-ordenar resultados según perfil de gustos del usuario
-                for (java.util.List<CatalogData.Entry> pList : result.byProvider.values()) {
-                    UserTasteEngine.rankSearchResults(MainActivity.this, pList);
-                }
-
-                java.util.LinkedHashMap<String, CatalogData.Entry> uniqueTurkish = new java.util.LinkedHashMap<>();
-                java.util.LinkedHashMap<String, CatalogData.Entry> uniqueKDrama = new java.util.LinkedHashMap<>();
-                java.util.LinkedHashMap<String, CatalogData.Entry> uniqueLatino = new java.util.LinkedHashMap<>();
-                java.util.LinkedHashMap<String, CatalogData.Entry> uniqueAnime = new java.util.LinkedHashMap<>();
-                java.util.LinkedHashMap<String, CatalogData.Entry> uniqueSeries = new java.util.LinkedHashMap<>();
-                java.util.LinkedHashMap<String, CatalogData.Entry> uniqueMovies = new java.util.LinkedHashMap<>();
-
-                for (java.util.Map.Entry<String, java.util.List<CatalogData.Entry>> group : result.byProvider
-                        .entrySet()) {
-                    String provName = group.getKey();
-                    for (CatalogData.Entry e : group.getValue()) {
-                        String key = (e.title == null ? "" : e.title.trim().toLowerCase(java.util.Locale.ROOT));
-                        if (key.isEmpty())
-                            continue;
-                        boolean isTurk = (provName.contains("Turcas") || provName.contains("Turco"))
-                                || isKnownTurkishShow(e.title);
-                        boolean isKDrama = provName.contains("Corea") || provName.contains("Dorama")
-                                || "DoramasFlix".equals(e.providerName);
-                        boolean isLatino = provName.contains("Latina") || provName.contains("Latino")
-                                || provName.contains("Colombia") || provName.contains("México")
-                                || "Canela TV".equals(e.providerName) || "SoloLatino".equals(e.providerName)
-                                || isKnownLatinShow(e.title);
-                        boolean isAnime = provName.contains("Anime") || provName.contains("Japón")
-                                || "LatAnime".equals(e.providerName) || "JKAnime".equals(e.providerName);
-
-                        if (isTurk) {
-                            if (!uniqueTurkish.containsKey(key))
-                                uniqueTurkish.put(key, e);
-                        } else if (isKDrama) {
-                            if (!uniqueKDrama.containsKey(key))
-                                uniqueKDrama.put(key, e);
-                        } else if (isLatino) {
-                            if (!uniqueLatino.containsKey(key))
-                                uniqueLatino.put(key, e);
-                        } else if (isAnime) {
-                            if (!uniqueAnime.containsKey(key))
-                                uniqueAnime.put(key, e);
-                        } else if (e.isMovie()) {
-                            if (!uniqueMovies.containsKey(key))
-                                uniqueMovies.put(key, e);
-                        } else {
-                            if (!uniqueSeries.containsKey(key))
-                                uniqueSeries.put(key, e);
-                        }
-                    }
-                }
-
-                // Accesos rápidos temáticos para ampliar el catálogo en 6 columnas completas
-                String lowQ = query.toLowerCase(java.util.Locale.ROOT);
-                boolean qIsTurkish = lowQ.contains("turc") || lowQ.contains("turk");
-                boolean qIsAnime = lowQ.contains("anim") || lowQ.contains("japon") || lowQ.contains("manga")
-                        || lowQ.contains("shonen");
-                boolean qIsKDrama = lowQ.contains("corea") || lowQ.contains("dorama") || lowQ.contains("kdrama");
-                boolean qIsLatino = lowQ.contains("colomb") || lowQ.contains("mexic") || lowQ.contains("novela")
-                        || lowQ.contains("latin");
-
-                if (qIsTurkish || qIsAnime || qIsKDrama || qIsLatino) {
-                    LinearLayout shortcutRow = new LinearLayout(this);
-                    shortcutRow.setOrientation(LinearLayout.HORIZONTAL);
-                    shortcutRow.setPadding(dp(6), dp(4), dp(6), dp(10));
-
-                    if (qIsTurkish) {
-                        Button scBtn = tvAction("🇹🇷 Catálogo Completo Novelas Turcas (6 columnas)", "", () -> {
-                            showCategoryGridView("🇹🇷 Novelas y Series Turcas", "CineHax", "country:tr", "");
-                        }, 510, 50);
-                        shortcutRow.addView(scBtn);
-                    }
-                    if (qIsKDrama) {
-                        Button scBtn = tvAction("🇰🇷 Catálogo Completo K-Dramas (6 columnas)", "", () -> {
-                            showCategoryGridView("🇰🇷 K-Dramas y Series Coreanas", "CineHax", "country:kr", "");
-                        }, 480, 50);
-                        shortcutRow.addView(scBtn);
-                    }
-                    if (qIsLatino) {
-                        Button scBtn = tvAction("🇨🇴 🇲🇽 Series y Novelas Latinas (6 columnas)", "", () -> {
-                            showCategoryGridView("🇨🇴 🇲🇽 Series y Novelas Latinas", "CineHax", "country:co", "");
-                        }, 480, 50);
-                        shortcutRow.addView(scBtn);
-                    }
-                    if (qIsAnime) {
-                        Button scBtn = tvAction("🇯🇵 Catálogo Completo Anime (6 columnas)", "", () -> {
-                            showCategoryGridView("🇯🇵 Japón y Anime Popular", "CineHax", "genre:animacion", "");
-                        }, 460, 50);
-                        shortcutRow.addView(scBtn);
-                    }
-                    contentBody.addView(shortcutRow);
-                }
-
-                boolean firstFocused = false;
-
-                if (!uniqueTurkish.isEmpty()) {
-                    java.util.List<PosterItem> items = new java.util.ArrayList<>();
-                    for (CatalogData.Entry e : uniqueTurkish.values()) {
-                        String prov = (e.providerName != null && !e.providerName.isEmpty()) ? e.providerName
-                                : activeProvider;
-                        items.add(
-                                new PosterItem(e.title, e.year > 0 ? e.year : 2026, true, e.poster, prov, e.title, e));
-                    }
-                    LinearLayout rail = addPosterRow(contentBody,
-                            "🇹🇷  Novelas y Series Turcas (" + items.size() + ")", items, "CineHax", "country:tr", "",
-                            "search_turkish");
-                    if (!firstFocused && rail.getChildCount() > 0) {
-                        firstFocused = true;
-                        rail.getChildAt(0).requestFocus();
-                    }
-                }
-
-                if (!uniqueKDrama.isEmpty()) {
-                    java.util.List<PosterItem> items = new java.util.ArrayList<>();
-                    for (CatalogData.Entry e : uniqueKDrama.values()) {
-                        String prov = (e.providerName != null && !e.providerName.isEmpty()) ? e.providerName
-                                : activeProvider;
-                        items.add(new PosterItem(e.title, e.year > 0 ? e.year : 2026, !e.isMovie(), e.poster, prov,
-                                e.title, e));
-                    }
-                    LinearLayout rail = addPosterRow(contentBody,
-                            "🇰🇷  K-Dramas y Series Coreanas (" + items.size() + ")", items, "CineHax", "country:kr",
-                            "", "search_kdrama");
-                    if (!firstFocused && rail.getChildCount() > 0) {
-                        firstFocused = true;
-                        rail.getChildAt(0).requestFocus();
-                    }
-                }
-
-                if (!uniqueLatino.isEmpty()) {
-                    java.util.List<PosterItem> items = new java.util.ArrayList<>();
-                    for (CatalogData.Entry e : uniqueLatino.values()) {
-                        String prov = (e.providerName != null && !e.providerName.isEmpty()) ? e.providerName
-                                : activeProvider;
-                        items.add(new PosterItem(e.title, e.year > 0 ? e.year : 2026, !e.isMovie(), e.poster, prov,
-                                e.title, e));
-                    }
-                    LinearLayout rail = addPosterRow(contentBody,
-                            "🇨🇴 🇲🇽 🇦🇷  Series y Novelas Latinas (" + items.size() + ")", items, "CineHax",
-                            "country:co", "", "search_latino");
-                    if (!firstFocused && rail.getChildCount() > 0) {
-                        firstFocused = true;
-                        rail.getChildAt(0).requestFocus();
-                    }
-                }
-
-                if (!uniqueAnime.isEmpty()) {
-                    java.util.List<PosterItem> items = new java.util.ArrayList<>();
-                    for (CatalogData.Entry e : uniqueAnime.values()) {
-                        String prov = (e.providerName != null && !e.providerName.isEmpty()) ? e.providerName
-                                : activeProvider;
-                        items.add(new PosterItem(e.title, e.year > 0 ? e.year : 2026, !e.isMovie(), e.poster, prov,
-                                e.title, e));
-                    }
-                    LinearLayout rail = addPosterRow(contentBody,
-                            "🌸  Anime y Animación Japonesa (" + items.size() + ")", items, "CineHax", "country:jp", "",
-                            "search_anime");
-                    if (!firstFocused && rail.getChildCount() > 0) {
-                        firstFocused = true;
-                        rail.getChildAt(0).requestFocus();
-                    }
-                }
-
-                if (!uniqueSeries.isEmpty()) {
-                    java.util.List<PosterItem> items = new java.util.ArrayList<>();
-                    for (CatalogData.Entry e : uniqueSeries.values()) {
-                        String prov = (e.providerName != null && !e.providerName.isEmpty()) ? e.providerName
-                                : activeProvider;
-                        items.add(
-                                new PosterItem(e.title, e.year > 0 ? e.year : 2026, true, e.poster, prov, e.title, e));
-                    }
-                    LinearLayout rail = addPosterRow(contentBody,
-                            "📺  Series de TV encontradas (" + items.size() + ")", items, "CineHax", "serie", query,
-                            "search_series");
-                    if (!firstFocused && rail.getChildCount() > 0) {
-                        firstFocused = true;
-                        rail.getChildAt(0).requestFocus();
-                    }
-                }
-
-                if (!uniqueMovies.isEmpty()) {
-                    java.util.List<PosterItem> items = new java.util.ArrayList<>();
-                    for (CatalogData.Entry e : uniqueMovies.values()) {
-                        String prov = (e.providerName != null && !e.providerName.isEmpty()) ? e.providerName
-                                : activeProvider;
-                        items.add(
-                                new PosterItem(e.title, e.year > 0 ? e.year : 2026, false, e.poster, prov, e.title, e));
-                    }
-                    LinearLayout rail = addPosterRow(contentBody, "🎬  Películas encontradas (" + items.size() + ")",
-                            items, "CineHax", "movie", query, "search_movies");
-                    if (!firstFocused && rail.getChildCount() > 0) {
-                        firstFocused = true;
-                        rail.getChildAt(0).requestFocus();
-                    }
-                }
-            });
-        }, "global-search").start();
+            runOnUiThread(() -> renderResult.accept(result));
+        });
 
         YouTubeEngine.searchAsync(query, ytList -> {
             if (!page.equals("search") || token != searchGeneration || isDestroyed())
@@ -9085,7 +9325,7 @@ public class MainActivity extends Activity {
         for (CatalogData.Entry e : filtered) {
             PosterItem pi = new PosterItem(
                     e.title,
-                    e.year > 0 ? e.year : 2026,
+                    e.year > 1900 ? e.year : 0,
                     !e.isMovie(),
                     e.poster,
                     (e.providerName != null && !e.providerName.isEmpty()) ? e.providerName : activeProvider,
@@ -9101,6 +9341,8 @@ public class MainActivity extends Activity {
     }
 
     private void home() {
+        stopHeroSlideshow();
+        ++homeGeneration;
         if (catalogBrowser != null) {
             catalogBrowser.dispose();
             catalogBrowser = null;
@@ -9690,6 +9932,43 @@ public class MainActivity extends Activity {
                         defaultDocCrime(), "CineHax", "genre:crimen", "", "doc_crime");
                 populateLiveRow(rDoc5, "CineHax", "genre:crimen", "", 1, 0, false, "🕵️  Crímenes Reales y Deportes",
                         "doc_crime");
+
+            } else if ("kids".equals(activeTab)) {
+                // 1. Hero Slideshow rotativo exclusivo de Kids / Infantil
+                buildHeroSlideShow(body, defaultKidsSlides(prov));
+
+                // 2. Barra de filtros horizontales Kids
+                buildSectionFilterBar(body,
+                        new String[] { "⭐ Todos", "🎬 Películas Animadas", "📺 Series Kids", "✨ Aventuras",
+                                "⚡ Anime Familiar", "🧸 Clásicos" },
+                        new String[] { "top", "kids_movies", "kids_series", "kids_adv", "kids_anime", "kids_classic" },
+                        pageScroll);
+
+                LinearLayout rK1 = addPosterRow(body, "🎬  Películas Animadas y Estrenos Familiares",
+                        defaultKids(prov), "CineHax", "genre:animacion", "", "kids_movies");
+                populateLiveRow(rK1, "CineHax", "genre:animacion", "", 1, 0, true, "🎬  Películas Animadas",
+                        "kids_movies");
+                firstRail = rK1;
+
+                LinearLayout rK2 = addPosterRow(body, "📺  Series Infantiles y Dibujos Animados",
+                        defaultKidsSeries(prov), "CineHax", "genre:familia", "", "kids_series");
+                populateLiveRow(rK2, "CineHax", "genre:familia", "", 1, 0, false, "📺  Series Infantiles",
+                        "kids_series");
+
+                LinearLayout rK3 = addPosterRow(body, "✨  Aventuras Disney, Pixar y DreamWorks",
+                        defaultKids(prov), "CineHax", "genre:animacion", "", "kids_adv");
+                populateLiveRow(rK3, "CineHax", "genre:animacion", "", 2, 0, false, "✨  Aventuras Familiares",
+                        "kids_adv");
+
+                LinearLayout rK4 = addPosterRow(body, "⚡  Anime Familiar y Aventuras",
+                        defaultAnimeShonen(), "LatAnime", "anime", "aventura", "kids_anime");
+                populateLiveRow(rK4, "LatAnime", "anime", "aventura", 1, 0, false, "⚡  Anime Familiar",
+                        "kids_anime");
+
+                LinearLayout rK5 = addPosterRow(body, "🧸  Clásicos Infantiles de Todos los Tiempos",
+                        defaultKids(prov), "CineHax", "genre:familia", "", "kids_classic");
+                populateLiveRow(rK5, "CineHax", "genre:familia", "", 2, 0, false, "🧸  Clásicos Infantiles",
+                        "kids_classic");
             }
         }
 
@@ -9699,12 +9978,34 @@ public class MainActivity extends Activity {
         side.post(() -> {
             if (pageScroll != null && returnScrollY > 0) {
                 pageScroll.scrollTo(0, returnScrollY);
-                if (returnCarouselId != null && !returnCarouselId.isEmpty()) {
-                    android.view.View target = root.findViewWithTag(returnCarouselId + "_see_all");
-                    if (target != null) {
-                        target.requestFocus();
+            }
+            // 1. Si volvés de mirar la sinopsis/ficha de un título en un carrusel, restaurar esa fila y tarjeta EXACTA
+            if (returnHomeCarouselId != null && !returnHomeCarouselId.isEmpty()
+                    && returnHomeClickedTitle != null && !returnHomeClickedTitle.isEmpty()) {
+                android.view.View scrollerView = root.findViewWithTag("hscroll_" + returnHomeCarouselId);
+                android.view.View railView = root.findViewWithTag("rail_" + returnHomeCarouselId);
+                if (scrollerView instanceof android.widget.HorizontalScrollView && returnHomeHorizontalScrollX > 0) {
+                    ((android.widget.HorizontalScrollView) scrollerView).scrollTo(returnHomeHorizontalScrollX, 0);
+                }
+                if (railView instanceof LinearLayout) {
+                    LinearLayout targetRail = (LinearLayout) railView;
+                    android.view.View exactCard = targetRail.findViewWithTag("card:" + returnHomeClickedTitle);
+                    if (exactCard != null) {
+                        exactCard.requestFocus();
                         return;
                     }
+                    if (returnHomeCardIndex >= 0 && returnHomeCardIndex < targetRail.getChildCount()) {
+                        targetRail.getChildAt(returnHomeCardIndex).requestFocus();
+                        return;
+                    }
+                }
+            }
+            // 2. Si volvés de 'Ver más' de un carrusel
+            if (returnCarouselId != null && !returnCarouselId.isEmpty()) {
+                android.view.View target = root.findViewWithTag(returnCarouselId + "_see_all");
+                if (target != null) {
+                    target.requestFocus();
+                    return;
                 }
             }
             if (focusTarget != null && focusTarget.getChildCount() > 0) {
@@ -9713,6 +10014,53 @@ public class MainActivity extends Activity {
                 side.getChildAt(2).requestFocus();
             }
         });
+    }
+
+    private java.util.List<FeaturedHeroItem> defaultKidsSlides(String prov) {
+        java.util.List<FeaturedHeroItem> list = new java.util.ArrayList<>();
+        list.add(new FeaturedHeroItem(
+                "Intensamente 2",
+                "⭐ 7.6 TMDB  ·  2024  ·  Animación / Familia  ·  Audio Latino",
+                "Riley entra en la adolescencia y el cuartel general de sus emociones recibe a Ansiedad, Envidia, Ennui y Vergüenza en una aventura inolvidable.",
+                "https://image.tmdb.org/t/p/w780/xg27NrXi7VXCGUr7MG75UqLl6Vg.jpg",
+                new PosterItem("Intensamente 2", 2024, false,
+                        "https://image.tmdb.org/t/p/w342/vpnVM9B6NMmQpWeZvzLvDESb2QY.jpg", prov, "Intensamente 2", null)));
+        list.add(new FeaturedHeroItem(
+                "Robot Salvaje",
+                "⭐ 8.4 TMDB  ·  2024  ·  Animación / Aventura  ·  Audio Latino",
+                "Tras un naufragio, el robot Roz aprende a sobrevivir en una isla salvaje y se convierte en la madre adoptiva de un pequeño ganso huérfano.",
+                "https://image.tmdb.org/t/p/w780/4zlOPT9CrtIX05bBIkYxNZsm5zN.jpg",
+                new PosterItem("Robot Salvaje", 2024, false,
+                        "https://image.tmdb.org/t/p/w342/wTnV3PCVW5O92JMrFvvrRcV39RU.jpg", prov, "Robot Salvaje", null)));
+        list.add(new FeaturedHeroItem(
+                "Moana 2",
+                "⭐ 7.1 TMDB  ·  2024  ·  Animación / Aventura  ·  Audio Latino",
+                "Moana recibe una inesperada llamada de sus ancestros navegantes y parte junto a Maui hacia los mares lejanos de Oceanía.",
+                "https://image.tmdb.org/t/p/w780/tElne5Y19aA2Z8d8kS4Z9R7z8G.jpg",
+                new PosterItem("Moana 2", 2024, false,
+                        "https://image.tmdb.org/t/p/w342/yh64qw9mgXBvlaWDi7Q9tpUBAvH.jpg", prov, "Moana 2", null)));
+        list.add(new FeaturedHeroItem(
+                "Mi Villano Favorito 4",
+                "⭐ 7.1 TMDB  ·  2024  ·  Comedia / Animación  ·  Audio Latino",
+                "Gru, Lucy y las niñas dan la bienvenida a Gru Jr. mientras enfrentan a un nuevo supervillano junto a los traviesos Minions.",
+                "https://image.tmdb.org/t/p/w780/lgkPzcOSnTvjeMnuFzozRO5HHw1.jpg",
+                new PosterItem("Mi Villano Favorito 4", 2024, false,
+                        "https://image.tmdb.org/t/p/w342/wWba3TaojhK7NdycRhoQpsG0FaH.jpg", prov, "Mi Villano Favorito 4", null)));
+        return list;
+    }
+
+    private java.util.List<PosterItem> defaultKidsSeries(String prov) {
+        return java.util.Arrays.asList(
+                new PosterItem("Bluey", 2018, true,
+                        "https://image.tmdb.org/t/p/w342/9p4pS6c0L6f8B3rJ3b7nJ4N3h6y.jpg", prov, "Bluey", null),
+                new PosterItem("Bob Esponja", 1999, true,
+                        "https://image.tmdb.org/t/p/w342/wwqM9H9gG0z3G1H5X4C6s9p1j8N.jpg", prov, "Bob Esponja", null),
+                new PosterItem("Gravity Falls", 2012, true,
+                        "https://image.tmdb.org/t/p/w342/7j7jK60O4a0r82q2QnO5bXj3p.jpg", prov, "Gravity Falls", null),
+                new PosterItem("Avatar: La Leyenda de Aang", 2005, true,
+                        "https://image.tmdb.org/t/p/w342/cHFZA8Tlv03nKTGXhLOYOLtqoSm.jpg", prov, "Avatar: La Leyenda de Aang", null),
+                new PosterItem("Pokémon", 1997, true,
+                        "https://image.tmdb.org/t/p/w342/rOuGm07PxBhEsK9TaGPRQVJQm1X.jpg", prov, "Pokemon", null));
     }
 
     private void updateHero(String name) {
@@ -10634,7 +10982,7 @@ public class MainActivity extends Activity {
                 if (request != providerPlayRequest)
                     return;
                 providerLoading = false;
-                if (!page.equals("channel"))
+                if (!page.equals("channel") && !page.equals("playing"))
                     return;
                 if (resolved == null) {
                     showStatus("Aviso: " + message);
@@ -11285,17 +11633,8 @@ public class MainActivity extends Activity {
             nbBg.setStroke(dp(2), Color.rgb(80, 180, 255));
             nextBtn.setBackground(nbBg);
             nextBtn.setOnClickListener(v -> {
-                if (currentPlayingEntry != null && !currentPlayingEntry.isMovie() && currentPlayingEpisode > 0) {
-                    final int nextEp = currentPlayingEpisode + 1;
-                    final int currSeason = currentPlayingSeason > 0 ? currentPlayingSeason : 1;
-                    final CatalogData.Entry seriesEntry = currentPlayingEntry;
-                    final String seriesBaseTitle = seriesEntry.title != null ? seriesEntry.title : "";
-                    final String nextTitle = seriesBaseTitle + " · T" + currSeason + " E" + nextEp;
-                    VideoProvider vp = VideoProviders.find(currentPlayingOrigin);
-                    if (vp == null) vp = VideoProviders.find("CineHax");
-                    nextBtn.setVisibility(android.view.View.GONE);
-                    playProviderTitle(vp, seriesEntry, currSeason, nextEp, nextTitle);
-                }
+                nextBtn.setVisibility(android.view.View.GONE);
+                playNextEpisodeFromPlayer();
             });
             nextBtn.setOnFocusChangeListener((v, f) -> {
                 GradientDrawable g = new GradientDrawable();
@@ -11532,9 +11871,7 @@ public class MainActivity extends Activity {
                                 autoNextCountDownTimer.cancel();
                                 autoNextCountDownTimer = null;
                             }
-                            VideoProvider vp = VideoProviders.find(currentPlayingOrigin);
-                            if (vp == null) vp = VideoProviders.find("CineHax");
-                            playProviderTitle(vp, seriesEntry, currSeason, nextEp, nextTitle);
+                            playNextEpisodeFromPlayer();
                         });
 
                         nextB.setNegativeButton("Cancelar", (d, w) -> {
@@ -11580,9 +11917,7 @@ public class MainActivity extends Activity {
                                 } catch (Exception ignored) {}
                                 autoNextDialog = null;
                                 autoNextCountDownTimer = null;
-                                VideoProvider vp = VideoProviders.find(currentPlayingOrigin);
-                                if (vp == null) vp = VideoProviders.find("CineHax");
-                                playProviderTitle(vp, seriesEntry, currSeason, nextEp, nextTitle);
+                                playNextEpisodeFromPlayer();
                             }
                         }.start();
                     }
@@ -11686,6 +12021,60 @@ public class MainActivity extends Activity {
         setFullscreen(true);
     }
 
+    private void playNextEpisodeFromPlayer() {
+        if (currentPlayingEntry == null || currentPlayingEntry.isMovie() || currentPlayingEpisode <= 0)
+            return;
+        final int nextEp = currentPlayingEpisode + 1;
+        final int currSeason = currentPlayingSeason > 0 ? currentPlayingSeason : 1;
+        final CatalogData.Entry seriesEntry = currentPlayingEntry;
+        final String seriesBaseTitle = seriesEntry.title != null ? seriesEntry.title : "";
+        final String nextTitle = seriesBaseTitle + " · T" + currSeason + " E" + nextEp;
+
+        if (bufferingWatchdogRunnable != null) {
+            mainHandler.removeCallbacks(bufferingWatchdogRunnable);
+            bufferingWatchdogRunnable = null;
+        }
+        mainHandler.removeCallbacks(periodicSaveRunnable);
+        if (autoNextCountDownTimer != null) {
+            autoNextCountDownTimer.cancel();
+            autoNextCountDownTimer = null;
+        }
+        if (autoNextDialog != null) {
+            try {
+                if (autoNextDialog.isShowing()) autoNextDialog.dismiss();
+            } catch (Exception ignored) {}
+            autoNextDialog = null;
+        }
+        if (nextEpBannerBtn != null) {
+            nextEpBannerBtn.setVisibility(android.view.View.GONE);
+        }
+        if (externalPlayer != null) {
+            try {
+                externalPlayer.stop();
+                externalPlayer.release();
+            } catch (Exception ignored) {}
+            externalPlayer = null;
+        }
+        GiaP2pEngine.releaseActiveBridge();
+        if (resolutionTask != null) {
+            resolutionTask.cancel(true);
+            resolutionTask = null;
+        }
+        providerLoading = false;
+        isSwitchingUnstableServer = false;
+        failedProvidersForCurrentTitle.clear();
+
+        VideoProvider vp = VideoProviders.find(currentPlayingOrigin);
+        if (vp == null && seriesEntry.providerName != null && !seriesEntry.providerName.isEmpty()) {
+            vp = VideoProviders.find(seriesEntry.providerName);
+        }
+        if (vp == null) vp = VideoProviders.find("CineHax");
+        if (vp != null) {
+            showPlayerHud("⏭ Cargando T" + currSeason + " E" + nextEp + "...");
+            playProviderTitle(vp, seriesEntry, currSeason, nextEp, nextTitle);
+        }
+    }
+
     private void handleLaunchIntent(android.content.Intent intent) {
         if (intent == null)
             return;
@@ -11704,6 +12093,10 @@ public class MainActivity extends Activity {
                 return;
             } else if ("docs".equals(openSection)) {
                 activeTab = "docs";
+                home();
+                return;
+            } else if ("kids".equals(openSection)) {
+                activeTab = "kids";
                 home();
                 return;
             } else if ("favorites".equals(openSection)) {
@@ -11752,12 +12145,35 @@ public class MainActivity extends Activity {
 
     private AppUpdater.UpdateInfo pendingUpdate = null;
 
+    private void preloadSplashPosters() {
+        java.util.List<String> urls = new java.util.ArrayList<>();
+        try {
+            String prov = (activeProvider == null || activeProvider.isEmpty()) ? "CineHax" : activeProvider;
+            for (FeaturedHeroItem h : defaultFeaturedSlides(prov)) {
+                if (h.backdropUrl != null && !h.backdropUrl.isEmpty()) urls.add(h.backdropUrl);
+                if (h.posterItem != null && h.posterItem.posterUrl != null) urls.add(h.posterItem.posterUrl);
+            }
+            for (PosterItem p : defaultMovies2026(prov)) {
+                if (p.posterUrl != null && !p.posterUrl.isEmpty()) urls.add(p.posterUrl);
+            }
+            for (PosterItem p : defaultSeries2026(prov)) {
+                if (p.posterUrl != null && !p.posterUrl.isEmpty()) urls.add(p.posterUrl);
+            }
+            for (PosterItem p : defaultKids(prov)) {
+                if (p.posterUrl != null && !p.posterUrl.isEmpty()) urls.add(p.posterUrl);
+            }
+            CatalogBrowser.preloadPosters(this, urls);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void showSplashScreen() {
         page = "splash";
+        splashShownAtMs = System.currentTimeMillis();
 
-        // Pre-cargar Home inmediatamente en segundo plano
-        // para que durante los 8 segundos del video se descarguen catálogos e imágenes de pósters
+        // Pre-cargar Home y precargar portadas en segundo plano durante los 8 segundos completos del video
         home();
+        preloadSplashPosters();
 
         splashOverlay = new android.widget.FrameLayout(this);
         splashOverlay.setBackgroundColor(Color.BLACK);
@@ -11771,7 +12187,7 @@ public class MainActivity extends Activity {
                 Gravity.CENTER);
         splashOverlay.addView(splashVideoView, vvLp);
 
-        TextView skipBadge = text("Presioná  [OK]  para saltar", 13, Color.argb(210, 240, 240, 240));
+        TextView skipBadge = text("Cargando portadas...  ·  [OK] para saltar", 13, Color.argb(210, 240, 240, 240));
         skipBadge.setPadding(dp(16), dp(8), dp(16), dp(8));
         GradientDrawable sbBg = new GradientDrawable();
         sbBg.setColor(Color.argb(160, 16, 22, 34));
@@ -11783,13 +12199,21 @@ public class MainActivity extends Activity {
         sblp.setMargins(0, 0, dp(32), dp(28));
         splashOverlay.addView(skipBadge, sblp);
 
-        splashOverlay.setOnClickListener(v -> dismissSplash());
+        splashOverlay.setOnClickListener(v -> {
+            if (System.currentTimeMillis() - splashShownAtMs >= 1500) {
+                dismissSplash();
+            }
+        });
         splashOverlay.setOnKeyListener((v, keyCode, event) -> {
-            if (event.getAction() == KeyEvent.ACTION_UP) {
+            // Ignorar key-up residual al abrir la app desde el launcher y permitir saltar solo con pulsación deliberada tras 1.5s
+            if (event.getAction() == KeyEvent.ACTION_DOWN
+                    && (System.currentTimeMillis() - splashShownAtMs >= 1500)
+                    && (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+                            || keyCode == KeyEvent.KEYCODE_BACK)) {
                 dismissSplash();
                 return true;
             }
-            return false;
+            return true;
         });
 
         // Comprobación silenciosa de actualizaciones en GitHub
@@ -11817,6 +12241,16 @@ public class MainActivity extends Activity {
             splashVideoView.setVideoURI(videoUri);
             splashVideoView.setOnPreparedListener(mp -> {
                 mp.setLooping(false);
+                int durMs = 8000;
+                try {
+                    int realDur = mp.getDuration();
+                    if (realDur > 1000 && realDur < 25000) {
+                        durMs = realDur;
+                    }
+                } catch (Exception ignored) {}
+                // Reprogramar temporizador de seguridad según la duración real para que el video NUNCA se corte antes
+                mainHandler.removeCallbacks(dismissSplashRunnable);
+                mainHandler.postDelayed(dismissSplashRunnable, durMs + 1500L);
                 splashVideoView.start();
             });
             splashVideoView.setOnCompletionListener(mp -> dismissSplash());
@@ -11828,8 +12262,8 @@ public class MainActivity extends Activity {
             dismissSplash();
         }
 
-        // Temporizador de seguridad (8.5 segundos)
-        mainHandler.postDelayed(dismissSplashRunnable, 8500);
+        // Temporizador de respaldo inicial por si el decodificador tarda en preparar (se reprograma en onPrepared)
+        mainHandler.postDelayed(dismissSplashRunnable, 11500);
     }
 
     private void dismissSplash() {
@@ -12226,6 +12660,7 @@ public class MainActivity extends Activity {
         if (catalogBrowser != null)
             catalogBrowser.dispose();
         videoResolvers.shutdownNow();
+        searchExecutor.shutdownNow();
         super.onDestroy();
     }
 

@@ -1,7 +1,7 @@
 {
-  "versionCode": 69,
-  "versionName": "0.67.0",
-  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.67.0.apk",
-  "changelog": "• Nuevo motor P2P-HLS para señales de p2p.gia.tv y p2p.giatvcdn.com: extracción automática de window.P2P_SITE / P2PPlayer y puente de transporte WebRTC P2P (assets/gia/transport.html) con fallback transparente a HTTP directo\n• Actualizador de APK renovado con PackageInstaller nativo (sesiones modernas + UpdateInstallReceiver), validación previa de integridad/versión del APK, chequeo de permiso de fuentes desconocidas en Android 8+, progreso preciso en MB y fallback automático a FileProvider\n• Soporte mejorado de reproducción local offline (file://) mediante DefaultDataSource en el reproductor",
+  "versionCode": 70,
+  "versionName": "0.68.0",
+  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.68.0.apk",
+  "changelog": "• Búsqueda exacta mejorada (TMDB Español + filtro de relevancia + alias bilingües como 'Traicionada' -> 'Sadakatsiz'): elimina títulos ajenos en los resultados\n• Solución definitiva al botón 'Siguiente Capítulo' y auto-reproducción al terminar un episodio\n• Apertura directa de fichas desde cualquier catálogo (ej. 'Te Conozco'): nunca más salta al buscador ni abre un título equivocado\n• Preservación exacta de fila, desplazamiento horizontal y foco al volver de ver una sinopsis o ficha (Home, Búsqueda y Catálogos)\n• Nuevo visor de episodios con Línea Cronológica interactiva estilo Vyse TV (temporadas verticales, spotlight 16:9 con marca de agua y nodos de episodios)\n• Año del título siempre visible al lado de la calificación (⭐ 8.4 TMDB · 2024) en tarjetas y fichas\n• Nueva sección dedicada '🧸 Kids / Infantil' en la barra lateral con Hero Slideshow, filtros y 5 carruseles familiares\n• Splash Screen completo de 8 segundos (sin cortes prematuros) con precarga activa de portadas en segundo plano\n• Optimización profunda de memoria RAM, caché de carruseles y gestión de hilos para eliminar cuelgues y cierres inesperados al navegar y buscar",
   "mandatory": false
 }
