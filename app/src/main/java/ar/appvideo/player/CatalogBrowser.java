@@ -87,7 +87,8 @@ public final class CatalogBrowser {
         t.setPriority(Thread.NORM_PRIORITY - 1);
         return t;
     });
-    private static final java.util.Set<String> IN_FLIGHT_PRELOADS = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+    private static final java.util.Set<String> IN_FLIGHT_PRELOADS = java.util.Collections
+            .synchronizedSet(new java.util.HashSet<>());
     private static final int MAX_CACHE_BYTES = (int) Math.min(20L * 1024L * 1024L,
             Math.max(8L * 1024L * 1024L, Runtime.getRuntime().maxMemory() / 8L));
     private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(MAX_CACHE_BYTES) {
@@ -459,7 +460,8 @@ public final class CatalogBrowser {
             }
         }
 
-        load("Cargando catálogo de " + provider.name() + "...", () -> provider.catalog(kind, query, page), renderCatalog);
+        load("Cargando catálogo de " + provider.name() + "...", () -> provider.catalog(kind, query, page),
+                renderCatalog);
     }
 
     private View card(GridLayout grid, CatalogData.Entry entry, int width) {
@@ -1066,7 +1068,8 @@ public final class CatalogBrowser {
             boolean isPortraitEp = activity.getResources()
                     .getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT;
 
-            // Layout principal: Columna vertical de temporadas a la izquierda + Spotlight y línea de puntos a la derecha
+            // Layout principal: Columna vertical de temporadas a la izquierda + Spotlight y
+            // línea de puntos a la derecha
             LinearLayout vyseBody = new LinearLayout(activity);
             vyseBody.setOrientation(isPortraitEp ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
             vyseBody.setPadding(dp(16), dp(16), dp(16), dp(18));
@@ -1090,7 +1093,8 @@ public final class CatalogBrowser {
                 vyseBody.addView(sVScroll, scLp);
             }
 
-            // Columna derecha: Spotlight del episodio seleccionado + Rangos + Línea cronológica de nodos
+            // Columna derecha: Spotlight del episodio seleccionado + Rangos + Línea
+            // cronológica de nodos
             final LinearLayout rightCol = new LinearLayout(activity);
             rightCol.setOrientation(LinearLayout.VERTICAL);
             vyseBody.addView(rightCol, isPortraitEp
@@ -1192,7 +1196,8 @@ public final class CatalogBrowser {
                         sRow.setOnFocusChangeListener((v, focused) -> {
                             boolean isSel = (state.season == sNum);
                             sRow.setBackground(pillBg(
-                                    focused ? Color.rgb(36, 46, 72) : (isSel ? Color.rgb(24, 30, 48) : Color.TRANSPARENT),
+                                    focused ? Color.rgb(36, 46, 72)
+                                            : (isSel ? Color.rgb(24, 30, 48) : Color.TRANSPARENT),
                                     focused ? Color.rgb(245, 166, 35) : 0, 10));
                             if (focused) {
                                 numTv.setTextColor(Color.WHITE);
@@ -1211,6 +1216,193 @@ public final class CatalogBrowser {
         } else {
             backBtn.setNextFocusDownId(View.NO_ID);
         }
+
+        // SECCIÓN 3: TRÁILERS Y ADELANTOS OFICIALES (YouTube+ integrado en la ficha)
+        final LinearLayout trailerSection = new LinearLayout(activity);
+        trailerSection.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams trSecLp = new LinearLayout.LayoutParams(-1, -2);
+        trSecLp.setMargins(0, dp(4), dp(16), dp(18));
+        trailerSection.setVisibility(View.GONE);
+        results.addView(trailerSection, trSecLp);
+
+        TextView trHeader = new TextView(activity);
+        trHeader.setText("🎬  TRÁILERS Y ADELANTOS OFICIALES");
+        trHeader.setTextSize(16);
+        trHeader.setTextColor(Color.rgb(245, 197, 66));
+        trHeader.setTypeface(null, Typeface.BOLD);
+        trHeader.setPadding(dp(4), dp(4), dp(4), dp(8));
+        trailerSection.addView(trHeader);
+
+        HorizontalScrollView trScroll = new HorizontalScrollView(activity);
+        trScroll.setHorizontalScrollBarEnabled(false);
+        final LinearLayout trRail = row();
+        trRail.setPadding(dp(4), dp(4), dp(20), dp(8));
+        trScroll.addView(trRail);
+        trailerSection.addView(trScroll);
+
+        String trailerQuery = entry.title + (entry.year > 1900 ? (" " + entry.year) : "") + " trailer oficial espanol";
+        YouTubeEngine.searchAsync(trailerQuery, ytList -> {
+            if (!current(token) || ytList == null || ytList.isEmpty())
+                return;
+            trailerSection.setVisibility(View.VISIBLE);
+            int maxTrailers = Math.min(5, ytList.size());
+            for (int i = 0; i < maxTrailers; i++) {
+                final CatalogData.Entry yt = ytList.get(i);
+                trRail.addView(createTrailerThumbCard(yt));
+            }
+        });
+
+        // SECCIÓN 4: SIMILARES Y RECOMENDADOS ("Más como esto", estilo Vyse TV)
+        final LinearLayout similarSection = new LinearLayout(activity);
+        similarSection.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams simSecLp = new LinearLayout.LayoutParams(-1, -2);
+        simSecLp.setMargins(0, dp(4), dp(16), dp(28));
+        similarSection.setVisibility(View.GONE);
+        results.addView(similarSection, simSecLp);
+
+        TextView simHeader = new TextView(activity);
+        simHeader.setText("✨  MÁS COMO ESTO  ·  TÍTULOS SIMILARES");
+        simHeader.setTextSize(16);
+        simHeader.setTextColor(Color.WHITE);
+        simHeader.setTypeface(null, Typeface.BOLD);
+        simHeader.setPadding(dp(4), dp(4), dp(4), dp(8));
+        similarSection.addView(simHeader);
+
+        HorizontalScrollView simScroll = new HorizontalScrollView(activity);
+        simScroll.setHorizontalScrollBarEnabled(false);
+        final LinearLayout simRail = row();
+        simRail.setPadding(dp(4), dp(4), dp(20), dp(10));
+        simScroll.addView(simRail);
+        similarSection.addView(simScroll);
+
+        NETWORK.submit(() -> {
+            final List<CatalogData.Entry> similars = ZappCatalogEngine.fetchSimilarTitles(entry);
+            activity.runOnUiThread(() -> {
+                if (!current(token) || similars == null || similars.isEmpty())
+                    return;
+                similarSection.setVisibility(View.VISIBLE);
+                for (CatalogData.Entry sim : similars) {
+                    simRail.addView(createSimilarEntryCard(sim, entry));
+                }
+            });
+        });
+    }
+
+    private View createTrailerThumbCard(CatalogData.Entry yt) {
+        int cardW = dp(240);
+        int thumbH = dp(135);
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(6), dp(6), dp(6), dp(8));
+        card.setFocusable(true);
+        card.setClickable(true);
+        card.setBackground(pillBg(cardDark, Color.rgb(52, 62, 88), 14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cardW, -2);
+        lp.setMargins(0, 0, dp(14), dp(4));
+        card.setLayoutParams(lp);
+
+        FrameLayout thumbBox = new FrameLayout(activity);
+        thumbBox.setBackground(pillBg(Color.rgb(24, 28, 42), Color.rgb(65, 76, 105), 10));
+        thumbBox.setClipToOutline(true);
+
+        ImageView img = new ImageView(activity);
+        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        thumbBox.addView(img, new FrameLayout.LayoutParams(-1, -1));
+        loadPoster(activity, img, yt.poster);
+
+        TextView playPill = new TextView(activity);
+        playPill.setText(" ▶ ");
+        playPill.setTextSize(16);
+        playPill.setTextColor(Color.WHITE);
+        playPill.setGravity(Gravity.CENTER);
+        playPill.setBackground(pillBg(Color.argb(215, 204, 0, 0), Color.WHITE, 20));
+        thumbBox.addView(playPill, new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER));
+
+        card.addView(thumbBox, new LinearLayout.LayoutParams(-1, thumbH));
+
+        TextView tTv = new TextView(activity);
+        tTv.setText(yt.title);
+        tTv.setTextSize(12);
+        tTv.setTextColor(Color.WHITE);
+        tTv.setTypeface(null, Typeface.BOLD);
+        tTv.setMaxLines(2);
+        tTv.setEllipsize(TextUtils.TruncateAt.END);
+        tTv.setPadding(dp(2), dp(6), dp(2), 0);
+        card.addView(tTv);
+
+        card.setOnClickListener(v -> YouTubePlayerActivity.start(activity, yt.pageUrl, yt.title,
+                yt.originalTitle != null ? yt.originalTitle : "YouTube+"));
+        card.setOnFocusChangeListener((v, focused) -> {
+            card.setBackground(pillBg(focused ? Color.rgb(44, 54, 86) : cardDark,
+                    focused ? Color.rgb(245, 197, 66) : Color.rgb(52, 62, 88), 14));
+            card.animate().scaleX(focused ? 1.05f : 1f).scaleY(focused ? 1.05f : 1f).setDuration(120).start();
+        });
+        return card;
+    }
+
+    private View createSimilarEntryCard(CatalogData.Entry sim, CatalogData.Entry fromEntry) {
+        int cardW = dp(148);
+        int posterH = dp(212);
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(5), dp(5), dp(5), dp(8));
+        card.setFocusable(true);
+        card.setClickable(true);
+        card.setBackground(pillBg(cardDark, Color.rgb(48, 58, 82), 14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cardW, -2);
+        lp.setMargins(0, 0, dp(14), dp(4));
+        card.setLayoutParams(lp);
+
+        FrameLayout pWrap = new FrameLayout(activity);
+        pWrap.setBackground(pillBg(panel, 0, 12));
+        pWrap.setClipToOutline(true);
+
+        TextView fb = new TextView(activity);
+        fb.setText(sim.title);
+        fb.setTextSize(12);
+        fb.setTextColor(Color.rgb(180, 192, 215));
+        fb.setGravity(Gravity.CENTER);
+        fb.setPadding(dp(8), dp(8), dp(8), dp(8));
+        pWrap.addView(fb, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+
+        ImageView img = new ImageView(activity);
+        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        pWrap.addView(img, new FrameLayout.LayoutParams(-1, -1));
+        loadPoster(activity, img, sim.poster);
+        card.addView(pWrap, new LinearLayout.LayoutParams(-1, posterH));
+
+        String metaStr = (sim.rating > 0 ? String.format(Locale.US, "⭐ %.1f", sim.rating) : "TMDB")
+                + (sim.year > 1900 ? ("  ·  " + sim.year) : "");
+        TextView mTv = new TextView(activity);
+        mTv.setText(metaStr);
+        mTv.setTextSize(11);
+        mTv.setTypeface(null, Typeface.BOLD);
+        mTv.setTextColor(Color.rgb(245, 197, 66));
+        mTv.setPadding(dp(2), dp(6), dp(2), dp(2));
+        card.addView(mTv);
+
+        TextView tTv = new TextView(activity);
+        tTv.setText(sim.title);
+        tTv.setTextSize(12);
+        tTv.setTextColor(Color.WHITE);
+        tTv.setTypeface(null, Typeface.BOLD);
+        tTv.setMaxLines(2);
+        tTv.setEllipsize(TextUtils.TruncateAt.END);
+        tTv.setPadding(dp(2), 0, dp(2), 0);
+        card.addView(tTv);
+
+        card.setOnClickListener(v -> {
+            if (fromEntry != null) {
+                state.backStack.push(() -> detail(fromEntry));
+            }
+            detail(sim);
+        });
+        card.setOnFocusChangeListener((v, focused) -> {
+            card.setBackground(pillBg(focused ? Color.rgb(42, 52, 82) : cardDark,
+                    focused ? Color.WHITE : Color.rgb(48, 58, 82), 14));
+            card.animate().scaleX(focused ? 1.05f : 1f).scaleY(focused ? 1.05f : 1f).setDuration(120).start();
+        });
+        return card;
     }
 
     private void showSourceSelectionDialog(CatalogData.Entry entry, int season, int episode) {
@@ -1515,7 +1707,8 @@ public final class CatalogBrowser {
         dialog.show();
     }
 
-    private void updateVyseSeasonSelection(List<LinearLayout> rows, List<View> bars, List<TextView> nums, int selectedIdx) {
+    private void updateVyseSeasonSelection(List<LinearLayout> rows, List<View> bars, List<TextView> nums,
+            int selectedIdx) {
         int vyseOrange = Color.rgb(245, 166, 35);
         for (int i = 0; i < rows.size(); i++) {
             boolean isSel = (i == selectedIdx);
@@ -1548,7 +1741,8 @@ public final class CatalogBrowser {
                     return;
                 }
                 epStatus.setText("Temporada " + String.format(Locale.US, "%02d", seasonNum)
-                        + "  ·  " + episodes.size() + " capítulos  ·  Navegá los puntos de la línea para previsualizar");
+                        + "  ·  " + episodes.size()
+                        + " capítulos  ·  Navegá los puntos de la línea para previsualizar");
 
                 final int pageSize = 25;
                 if (episodes.size() > pageSize) {
@@ -1586,7 +1780,8 @@ public final class CatalogBrowser {
         final boolean isPortrait = activity.getResources()
                 .getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT;
 
-        // 1. Spotlight central del episodio (Miniatura 16:9 grande + S01·E01 + Título + Sinopsis + Play)
+        // 1. Spotlight central del episodio (Miniatura 16:9 grande + S01·E01 + Título +
+        // Sinopsis + Play)
         LinearLayout spotRow = new LinearLayout(activity);
         spotRow.setOrientation(isPortrait ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         spotRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1707,7 +1902,8 @@ public final class CatalogBrowser {
         dlp.setMargins(0, 0, dp(10), 0);
         spotActions.addView(spotDlBtn, dlp);
         spotDlBtn.setOnFocusChangeListener((v, f) -> {
-            spotDlBtn.setBackground(pillBg(f ? violet : Color.rgb(32, 42, 66), f ? Color.WHITE : Color.rgb(65, 82, 118), 20));
+            spotDlBtn.setBackground(
+                    pillBg(f ? violet : Color.rgb(32, 42, 66), f ? Color.WHITE : Color.rgb(65, 82, 118), 20));
         });
 
         final Button spotSrcBtn = new Button(activity);
@@ -1720,7 +1916,8 @@ public final class CatalogBrowser {
         spotSrcBtn.setBackground(pillBg(Color.rgb(32, 42, 66), Color.rgb(65, 82, 118), 20));
         spotActions.addView(spotSrcBtn, new LinearLayout.LayoutParams(-2, dp(42)));
         spotSrcBtn.setOnFocusChangeListener((v, f) -> {
-            spotSrcBtn.setBackground(pillBg(f ? violet : Color.rgb(32, 42, 66), f ? Color.WHITE : Color.rgb(65, 82, 118), 20));
+            spotSrcBtn.setBackground(
+                    pillBg(f ? violet : Color.rgb(32, 42, 66), f ? Color.WHITE : Color.rgb(65, 82, 118), 20));
         });
 
         // 2. Línea cronológica horizontal conectada (●———●———●)
@@ -1737,7 +1934,7 @@ public final class CatalogBrowser {
 
         final List<View> dotViews = new ArrayList<>();
         final List<TextView> numLabels = new ArrayList<>();
-        final int[] activeIdx = new int[]{0};
+        final int[] activeIdx = new int[] { 0 };
 
         // Elegir por defecto el primer episodio no visto (o el último con progreso)
         for (int i = 0; i < slice.size(); i++) {
@@ -1755,7 +1952,8 @@ public final class CatalogBrowser {
             ZappCatalogEngine.EpisodeCard ep = slice.get(idx);
             String playLabel = entry.title + " · T" + seasonNum + " E" + ep.episode + " · " + ep.title;
             String epId = entry.title + " · T" + seasonNum + " E" + ep.episode;
-            boolean isWatched = PlaybackEngine.isWatched(activity, epId) || PlaybackEngine.isWatched(activity, playLabel);
+            boolean isWatched = PlaybackEngine.isWatched(activity, epId)
+                    || PlaybackEngine.isWatched(activity, playLabel);
             PlaybackEngine.PlaybackProgress prog = PlaybackEngine.getProgress(activity, epId);
             int pct = prog != null ? prog.getPercentage() : 0;
 
@@ -1769,16 +1967,20 @@ public final class CatalogBrowser {
             spotTitle.setText(cleanTitle);
 
             StringBuilder metaSb = new StringBuilder();
-            if (ep.airDate != null && !ep.airDate.isEmpty()) metaSb.append(ep.airDate);
+            if (ep.airDate != null && !ep.airDate.isEmpty())
+                metaSb.append(ep.airDate);
             if (ep.runtime > 0) {
-                if (metaSb.length() > 0) metaSb.append("   ·   ");
+                if (metaSb.length() > 0)
+                    metaSb.append("   ·   ");
                 metaSb.append(ep.runtime).append(" min");
             }
             if (isWatched) {
-                if (metaSb.length() > 0) metaSb.append("   ·   ");
+                if (metaSb.length() > 0)
+                    metaSb.append("   ·   ");
                 metaSb.append("✓ Visto");
             } else if (pct > 0) {
-                if (metaSb.length() > 0) metaSb.append("   ·   ");
+                if (metaSb.length() > 0)
+                    metaSb.append("   ·   ");
                 metaSb.append(pct).append("% visto");
             }
             spotMeta.setText(metaSb.toString());
@@ -1796,7 +1998,8 @@ public final class CatalogBrowser {
                 spotProgTrack.setVisibility(View.GONE);
             }
 
-            spotPlayBtn.setText(pct > 0 && !isWatched ? ("▶  Continuar E" + ep.episode) : ("▶  Reproducir E" + ep.episode));
+            spotPlayBtn.setText(
+                    pct > 0 && !isWatched ? ("▶  Continuar E" + ep.episode) : ("▶  Reproducir E" + ep.episode));
             spotPlayBtn.setOnClickListener(v -> host.play(entry, seasonNum, ep.episode, playLabel));
             spotDlBtn.setOnClickListener(v -> host.download(entry, seasonNum, ep.episode, playLabel));
             spotSrcBtn.setOnClickListener(v -> showSourceSelectionDialog(entry, seasonNum, ep.episode));

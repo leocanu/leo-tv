@@ -1,7 +1,7 @@
 {
-  "versionCode": 70,
-  "versionName": "0.68.0",
-  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.68.0.apk",
-  "changelog": "• Búsqueda exacta mejorada (TMDB Español + filtro de relevancia + alias bilingües como 'Traicionada' -> 'Sadakatsiz'): elimina títulos ajenos en los resultados\n• Solución definitiva al botón 'Siguiente Capítulo' y auto-reproducción al terminar un episodio\n• Apertura directa de fichas desde cualquier catálogo (ej. 'Te Conozco'): nunca más salta al buscador ni abre un título equivocado\n• Preservación exacta de fila, desplazamiento horizontal y foco al volver de ver una sinopsis o ficha (Home, Búsqueda y Catálogos)\n• Nuevo visor de episodios con Línea Cronológica interactiva estilo Vyse TV (temporadas verticales, spotlight 16:9 con marca de agua y nodos de episodios)\n• Año del título siempre visible al lado de la calificación (⭐ 8.4 TMDB · 2024) en tarjetas y fichas\n• Nueva sección dedicada '🧸 Kids / Infantil' en la barra lateral con Hero Slideshow, filtros y 5 carruseles familiares\n• Splash Screen completo de 8 segundos (sin cortes prematuros) con precarga activa de portadas en segundo plano\n• Optimización profunda de memoria RAM, caché de carruseles y gestión de hilos para eliminar cuelgues y cierres inesperados al navegar y buscar",
+  "versionCode": 71,
+  "versionName": "0.69.0",
+  "apkUrl": "https://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV-v0.69.0.apk",
+  "changelog": "• Personalización visual de Subtítulos con Vista Previa en Vivo (estilo Vyse TV): elegí idioma por defecto, tamaño de letra (18–40px), negrita, cursiva, color del texto y estilo de fondo desde Ajustes o directo en el reproductor\n• Carrusel de Tráilers Oficiales (YouTube+) y sección '✨ Más como esto · Títulos Similares' (TMDB Español) integrados dentro de cada ficha de película o serie\n• Auto-cambio inteligente de temporada al finalizar el último capítulo: si no existe el próximo episodio en la temporada actual, salta automáticamente a Temporada siguiente · Episodio 1",
   "mandatory": false
 }

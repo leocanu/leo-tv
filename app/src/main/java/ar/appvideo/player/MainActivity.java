@@ -434,6 +434,7 @@ public class MainActivity extends Activity {
             }
             dialog.dismiss();
         });
+        b.setNeutralButton("🎨 Estilo y Tamaño", (d, w) -> showSubtitleCustomizationDialog());
         b.setNegativeButton("Cancelar", null);
         b.show();
     }
@@ -7681,6 +7682,7 @@ public class MainActivity extends Activity {
                 "🔄  Actualizar Catálogo y Agenda Deportiva (Fútbol Libre)",
                 "🇦🇷  Actualizar Fuente IPTV-org Argentina (URL M3U)",
                 "📺  Listas M3U / IPTV Personalizadas (TDTChannels, Free-TV, etc.)",
+                "💬  Personalizar Subtítulos (Tamaño, Color, Fondo)",
                 "⚙️  Personalizar Carruseles de Inicio (Ordenar y Ocultar)",
                 "📡  Seleccionar Proveedor Activo ("
                         + ((activeProvider == null || activeProvider.isEmpty()) ? "CineHax" : activeProvider) + ")",
@@ -7698,10 +7700,12 @@ public class MainActivity extends Activity {
             } else if (which == 3) {
                 showCustomM3uManager();
             } else if (which == 4) {
-                showCarouselCustomizer();
+                showSubtitleCustomizationDialog();
             } else if (which == 5) {
-                showProviderSelector();
+                showCarouselCustomizer();
             } else if (which == 6) {
+                showProviderSelector();
+            } else if (which == 7) {
                 if (ParentalControlEngine.isParentalLocked(this)) {
                     showParentalPinDialog(() -> {
                         Toast.makeText(this, "Control parental desbloqueado (+18 visible en la barra)", Toast.LENGTH_SHORT)
@@ -7716,12 +7720,193 @@ public class MainActivity extends Activity {
                     }
                     home();
                 }
-            } else if (which == 7) {
+            } else if (which == 8) {
                 showParentalChangePinDialog();
             }
         });
         builder.setNegativeButton("Cerrar", null);
         builder.show();
+    }
+
+    private void showSubtitleCustomizationDialog() {
+        final SubtitleEngine.SubtitleStyle style = SubtitleEngine.loadStyle(this);
+        final android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(24), dp(20), dp(24), dp(20));
+        GradientDrawable rBg = new GradientDrawable();
+        rBg.setColor(Color.rgb(18, 22, 32));
+        rBg.setCornerRadius(dp(18));
+        rBg.setStroke(dp(2), Color.rgb(55, 68, 100));
+        root.setBackground(rBg);
+
+        TextView titleTv = text("💬  Personalizar Subtítulos (Estilo Vyse TV)", 19, Color.WHITE);
+        titleTv.setTypeface(null, Typeface.BOLD);
+        root.addView(titleTv);
+
+        TextView subTv = text("Ajustá el estilo visual con vista previa en vivo. Se aplica automáticamente al reproductor.", 12,
+                Color.rgb(165, 180, 205));
+        subTv.setPadding(0, dp(4), 0, dp(14));
+        root.addView(subTv);
+
+        // Caja de Vista Previa en Vivo (con degradé cinematográfico estilo Vyse TV)
+        android.widget.FrameLayout previewBox = new android.widget.FrameLayout(this);
+        GradientDrawable prevGrad = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] { Color.rgb(42, 32, 68), Color.rgb(22, 54, 66), Color.rgb(72, 46, 32) });
+        prevGrad.setCornerRadius(dp(14));
+        prevGrad.setStroke(dp(1), Color.rgb(80, 95, 130));
+        previewBox.setBackground(prevGrad);
+        previewBox.setPadding(dp(16), dp(22), dp(16), dp(22));
+
+        final TextView previewCaption = new TextView(this);
+        previewCaption.setText("Así se verán los subtítulos en Leo TV");
+        previewCaption.setGravity(Gravity.CENTER);
+        previewCaption.setPadding(dp(12), dp(6), dp(12), dp(6));
+        previewBox.addView(previewCaption, new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(dp(520), dp(112));
+        pbLp.setMargins(0, 0, 0, dp(16));
+        root.addView(previewBox, pbLp);
+
+        final int[] sizes = new int[] { 18, 22, 26, 32, 40 };
+        final String[] langs = new String[] { "es", "en", "pt", "off" };
+        final String[] langLabels = new String[] { "Español", "Inglés", "Portugués", "Desactivados" };
+        final int[] colors = new int[] { Color.WHITE, Color.rgb(255, 220, 60), Color.rgb(110, 235, 255), Color.rgb(130, 250, 150) };
+        final String[] colorLabels = new String[] { "Blanco", "Amarillo Cine", "Cian", "Verde" };
+        final String[] bgLabels = new String[] { "Fondo semitransparente", "Fondo negro sólido", "Sin fondo (borde)" };
+
+        final Button langBtn = new Button(this);
+        final Button sizeBtn = new Button(this);
+        final Button boldBtn = new Button(this);
+        final Button italicBtn = new Button(this);
+        final Button colorBtn = new Button(this);
+        final Button bgBtn = new Button(this);
+
+        Runnable refreshPreview = () -> {
+            previewCaption.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, style.textSizeSp);
+            previewCaption.setTextColor(style.textColor);
+            previewCaption.setTypeface(style.resolvedTypeface());
+            GradientDrawable capBg = new GradientDrawable();
+            capBg.setColor(style.resolvedBackgroundColor());
+            capBg.setCornerRadius(dp(6));
+            previewCaption.setBackground(capBg);
+            if (style.bgMode == SubtitleEngine.BG_NONE) {
+                previewCaption.setShadowLayer(6f, 2f, 2f, Color.BLACK);
+            } else {
+                previewCaption.setShadowLayer(2f, 1f, 1f, Color.BLACK);
+            }
+
+            int langIdx = 0;
+            for (int i = 0; i < langs.length; i++) if (langs[i].equals(style.defaultLang)) langIdx = i;
+            langBtn.setText("🌐  Idioma por defecto:  " + langLabels[langIdx]);
+            sizeBtn.setText("🔠  Tamaño de letra:  " + style.textSizeSp + " px  (tocar para cambiar)");
+            boldBtn.setText("🅱️  Negrita:  " + (style.bold ? "ACTIVADA" : "Desactivada"));
+            italicBtn.setText("𝘐   Cursiva:  " + (style.italic ? "ACTIVADA" : "Desactivada"));
+            int colIdx = 0;
+            for (int i = 0; i < colors.length; i++) if (colors[i] == style.textColor) colIdx = i;
+            colorBtn.setText("🎨  Color del texto:  " + colorLabels[colIdx]);
+            int bgIdx = Math.max(0, Math.min(style.bgMode, bgLabels.length - 1));
+            bgBtn.setText("⬛  Estilo de fondo:  " + bgLabels[bgIdx]);
+
+            SubtitleEngine.saveStyle(MainActivity.this, style);
+            if (playbackView != null) {
+                SubtitleEngine.applyStyleToPlayerView(MainActivity.this, playbackView);
+            }
+        };
+
+        Button[] allBtns = new Button[] { langBtn, sizeBtn, boldBtn, italicBtn, colorBtn, bgBtn };
+        for (Button btn : allBtns) {
+            btn.setTextColor(Color.WHITE);
+            btn.setTextSize(14);
+            btn.setAllCaps(false);
+            btn.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            btn.setPadding(dp(16), dp(10), dp(16), dp(10));
+            btn.setFocusable(true);
+            GradientDrawable bBg = new GradientDrawable();
+            bBg.setColor(Color.rgb(28, 34, 52));
+            bBg.setCornerRadius(dp(10));
+            bBg.setStroke(dp(1), Color.rgb(55, 68, 98));
+            btn.setBackground(bBg);
+            btn.setOnFocusChangeListener((v, f) -> {
+                GradientDrawable g = new GradientDrawable();
+                g.setColor(f ? Color.rgb(45, 56, 88) : Color.rgb(28, 34, 52));
+                g.setCornerRadius(dp(10));
+                g.setStroke(f ? dp(3) : dp(1), f ? Color.rgb(245, 166, 35) : Color.rgb(55, 68, 98));
+                btn.setBackground(g);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(520), -2);
+            lp.setMargins(0, 0, 0, dp(8));
+            root.addView(btn, lp);
+        }
+
+        langBtn.setOnClickListener(v -> {
+            int idx = 0;
+            for (int i = 0; i < langs.length; i++) if (langs[i].equals(style.defaultLang)) idx = i;
+            style.defaultLang = langs[(idx + 1) % langs.length];
+            refreshPreview.run();
+        });
+        sizeBtn.setOnClickListener(v -> {
+            int idx = 1;
+            for (int i = 0; i < sizes.length; i++) if (sizes[i] == style.textSizeSp) idx = i;
+            style.textSizeSp = sizes[(idx + 1) % sizes.length];
+            refreshPreview.run();
+        });
+        boldBtn.setOnClickListener(v -> {
+            style.bold = !style.bold;
+            refreshPreview.run();
+        });
+        italicBtn.setOnClickListener(v -> {
+            style.italic = !style.italic;
+            refreshPreview.run();
+        });
+        colorBtn.setOnClickListener(v -> {
+            int idx = 0;
+            for (int i = 0; i < colors.length; i++) if (colors[i] == style.textColor) idx = i;
+            style.textColor = colors[(idx + 1) % colors.length];
+            refreshPreview.run();
+        });
+        bgBtn.setOnClickListener(v -> {
+            style.bgMode = (style.bgMode + 1) % bgLabels.length;
+            refreshPreview.run();
+        });
+
+        Button closeBtn = new Button(this);
+        closeBtn.setText("✓  Guardar y Cerrar");
+        closeBtn.setTextColor(Color.WHITE);
+        closeBtn.setTextSize(14);
+        closeBtn.setTypeface(null, Typeface.BOLD);
+        closeBtn.setAllCaps(false);
+        closeBtn.setFocusable(true);
+        GradientDrawable cbBg = new GradientDrawable();
+        cbBg.setColor(violet);
+        cbBg.setCornerRadius(dp(12));
+        closeBtn.setBackground(cbBg);
+        closeBtn.setOnFocusChangeListener((v, f) -> {
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(f ? Color.rgb(152, 132, 255) : violet);
+            g.setCornerRadius(dp(12));
+            if (f) g.setStroke(dp(2), Color.WHITE);
+            closeBtn.setBackground(g);
+        });
+        closeBtn.setOnClickListener(v -> {
+            Toast.makeText(MainActivity.this, "✓ Estilo de subtítulos guardado", Toast.LENGTH_SHORT).show();
+            dialog.dismiss();
+        });
+        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(dp(520), dp(46));
+        cLp.setMargins(0, dp(8), 0, 0);
+        root.addView(closeBtn, cLp);
+
+        refreshPreview.run();
+        scroll.addView(root);
+        dialog.setContentView(scroll);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        }
+        dialog.show();
+        sizeBtn.requestFocus();
     }
 
     private void showIptvOrgUpdateDialog() {
@@ -10875,6 +11060,11 @@ public class MainActivity extends Activity {
 
     private void playProviderTitle(VideoProvider provider, CatalogData.Entry entry, int season, int episode,
             String title) {
+        playProviderTitle(provider, entry, season, episode, title, false);
+    }
+
+    private void playProviderTitle(VideoProvider provider, CatalogData.Entry entry, int season, int episode,
+            String title, boolean allowNextSeasonFallback) {
         if (providerLoading)
             return;
         if (autoNextCountDownTimer != null) {
@@ -10909,6 +11099,9 @@ public class MainActivity extends Activity {
             VideoProvider.VideoLink link = null;
             String error = null;
             String resolvedProviderName = provider.name();
+            int actualSeason = season;
+            int actualEpisode = episode;
+            String actualTitle = title;
 
             if (entry.isMovie() && entry.tmdb <= 0) {
                 ZappCatalogEngine.resolveTmdbMovieId(entry);
@@ -10916,65 +11109,87 @@ public class MainActivity extends Activity {
                 ZappCatalogEngine.resolveTmdbTvId(entry);
             }
 
-            if (!"Catálogo Global TV".equals(entry.providerName)) {
-                try {
-                    link = provider.resolve(entry, season, episode);
-                } catch (Exception ex) {
-                    error = ex.getMessage();
+            // Intentar (season, episode) y, si vino de auto-siguiente al fin de temporada, intentar automáticamente (season + 1, 1)
+            int[][] attempts = (allowNextSeasonFallback && !entry.isMovie() && season > 0 && episode > 1)
+                    ? new int[][] { { season, episode }, { season + 1, 1 } }
+                    : new int[][] { { season, episode } };
+
+            for (int aIdx = 0; aIdx < attempts.length && link == null; aIdx++) {
+                final int trySeason = attempts[aIdx][0];
+                final int tryEpisode = attempts[aIdx][1];
+                if (aIdx == 1) {
+                    runOnUiThread(() -> showPlayerHud("🎉 Fin de Temporada " + season + " · Buscando T" + trySeason + " E1..."));
                 }
-            }
-            // Si proviene del Catálogo Global TV (TVMaze) o falló el proveedor primario,
-            // buscar en proveedores activos
-            if (link == null) {
-                boolean isAnime = entry.title != null && (
-                    entry.title.toLowerCase().contains("dragon ball") ||
-                    entry.title.toLowerCase().contains("naruto") ||
-                    entry.title.toLowerCase().contains("one piece") ||
-                    entry.title.toLowerCase().contains("bleach") ||
-                    entry.title.toLowerCase().contains("anime") ||
-                    "anime".equalsIgnoreCase(entry.kind)
-                );
-                String[] fallbackProviders = isAnime
-                        ? new String[] { "LatAnime", "TioAnime", "JKAnime", "CineHax", "SoloLatino", "Seriesflix", "Cuevana" }
-                        : new String[] { "CineHax", "SoloLatino", "CineCalidad", "Seriesflix", "Cuevana", "Pelispedia", "Pelisplus", "Moflix", "GoodStream", "LatAnime", "TioAnime", "SeriesMetro", "FlixLatam", "HenaoJara" };
-                String cleanTitle = entry.title == null ? "" : entry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim();
-                String altTitle = entry.originalTitle == null ? "" : entry.originalTitle.trim();
-                java.util.List<String> queryList = new java.util.ArrayList<>();
-                if (!cleanTitle.isEmpty()) queryList.add(cleanTitle);
-                if (!altTitle.isEmpty() && !queryList.contains(altTitle)) queryList.add(altTitle);
-                if (cleanTitle.toLowerCase().contains("cuento de la criada") && !queryList.contains("The Handmaid's Tale")) {
-                    queryList.add("The Handmaid's Tale");
+
+                if (!"Catálogo Global TV".equals(entry.providerName)) {
+                    try {
+                        link = provider.resolve(entry, trySeason, tryEpisode);
+                    } catch (Exception ex) {
+                        error = ex.getMessage();
+                    }
                 }
-                String[] queries = queryList.toArray(new String[0]);
-                outer: for (String pName : fallbackProviders) {
-                    VideoProvider vp = VideoProviders.find(pName);
-                    if (vp == null)
-                        continue;
-                    for (String q : queries) {
-                        if (q.isEmpty())
+                if (link == null) {
+                    boolean isAnime = entry.title != null && (
+                        entry.title.toLowerCase().contains("dragon ball") ||
+                        entry.title.toLowerCase().contains("naruto") ||
+                        entry.title.toLowerCase().contains("one piece") ||
+                        entry.title.toLowerCase().contains("bleach") ||
+                        entry.title.toLowerCase().contains("anime") ||
+                        "anime".equalsIgnoreCase(entry.kind)
+                    );
+                    String[] fallbackProviders = isAnime
+                            ? new String[] { "LatAnime", "TioAnime", "JKAnime", "CineHax", "SoloLatino", "Seriesflix", "Cuevana" }
+                            : new String[] { "CineHax", "SoloLatino", "CineCalidad", "Seriesflix", "Cuevana", "Pelispedia", "Pelisplus", "Moflix", "GoodStream", "LatAnime", "TioAnime", "SeriesMetro", "FlixLatam", "HenaoJara" };
+                    String cleanTitle = entry.title == null ? "" : entry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim();
+                    String altTitle = entry.originalTitle == null ? "" : entry.originalTitle.trim();
+                    java.util.List<String> queryList = new java.util.ArrayList<>();
+                    if (!cleanTitle.isEmpty()) queryList.add(cleanTitle);
+                    if (!altTitle.isEmpty() && !queryList.contains(altTitle)) queryList.add(altTitle);
+                    if (cleanTitle.toLowerCase().contains("cuento de la criada") && !queryList.contains("The Handmaid's Tale")) {
+                        queryList.add("The Handmaid's Tale");
+                    }
+                    String[] queries = queryList.toArray(new String[0]);
+                    outer: for (String pName : fallbackProviders) {
+                        VideoProvider vp = VideoProviders.find(pName);
+                        if (vp == null)
                             continue;
-                        try {
-                            CatalogData.CatalogPage cp = vp.catalog(entry.isMovie() ? "movie" : "serie", q, 1);
-                            for (CatalogData.Entry cand : cp.entries) {
-                                if (!isTitleMatch(cleanTitle, cand.title, entry.originalTitle)) {
-                                    continue;
-                                }
-                                try {
-                                    link = vp.resolve(cand, season, episode);
-                                    if (link != null) {
-                                        resolvedProviderName = vp.name();
-                                        break outer;
+                        for (String q : queries) {
+                            if (q.isEmpty())
+                                continue;
+                            try {
+                                CatalogData.CatalogPage cp = vp.catalog(entry.isMovie() ? "movie" : "serie", q, 1);
+                                for (CatalogData.Entry cand : cp.entries) {
+                                    if (!isTitleMatch(cleanTitle, cand.title, entry.originalTitle)) {
+                                        continue;
                                     }
-                                } catch (Exception ignored) {
+                                    try {
+                                        link = vp.resolve(cand, trySeason, tryEpisode);
+                                        if (link != null) {
+                                            resolvedProviderName = vp.name();
+                                            break outer;
+                                        }
+                                    } catch (Exception ignored) {
+                                    }
                                 }
+                            } catch (Exception ignored) {
                             }
-                        } catch (Exception ignored) {
                         }
+                    }
+                }
+                if (link != null) {
+                    actualSeason = trySeason;
+                    actualEpisode = tryEpisode;
+                    if (aIdx == 1) {
+                        String base = entry.title != null ? entry.title : "";
+                        actualTitle = base + " · T" + trySeason + " E1";
                     }
                 }
             }
             final VideoProvider.VideoLink resolved = link;
             final String finalProv = resolvedProviderName;
+            final int finalSeason = actualSeason;
+            final int finalEpisode = actualEpisode;
+            final String finalTitle = actualTitle;
             final String message = error != null ? error
                     : "Stream aún no indexado en los servidores activos para este capítulo.";
             runOnUiThread(() -> {
@@ -10986,7 +11201,6 @@ public class MainActivity extends Activity {
                     return;
                 if (resolved == null) {
                     showStatus("Aviso: " + message);
-                    // Si es serie y no se encontró el capítulo en los scrapers web, ofrecer buscar en YouTube+
                     if (!entry.isMovie()) {
                         String cleanTarget = entry.title == null ? "" : entry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim();
                         String epDesc = "T" + season + " E" + episode;
@@ -11011,7 +11225,9 @@ public class MainActivity extends Activity {
                         ytB.show();
                     }
                 } else {
-                    playMovie(title, resolved.url, finalProv, resolved.headers);
+                    currentPlayingSeason = finalSeason;
+                    currentPlayingEpisode = finalEpisode;
+                    playMovie(finalTitle, resolved.url, finalProv, resolved.headers);
                 }
             });
         });
@@ -11301,6 +11517,7 @@ public class MainActivity extends Activity {
         view.setUseController(true);
         currentResizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT;
         view.setResizeMode(currentResizeMode);
+        SubtitleEngine.applyStyleToPlayerView(this, view);
         body.addView(view, new LinearLayout.LayoutParams(-1, 620));
 
         // Overlay survives fullscreen: status, HUD and OSD bar
@@ -12071,7 +12288,7 @@ public class MainActivity extends Activity {
         if (vp == null) vp = VideoProviders.find("CineHax");
         if (vp != null) {
             showPlayerHud("⏭ Cargando T" + currSeason + " E" + nextEp + "...");
-            playProviderTitle(vp, seriesEntry, currSeason, nextEp, nextTitle);
+            playProviderTitle(vp, seriesEntry, currSeason, nextEp, nextTitle, true);
         }
     }
 

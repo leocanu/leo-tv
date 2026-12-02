@@ -1,6 +1,15 @@
 package ar.appvideo.player;
 
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.util.TypedValue;
+
+import androidx.media3.ui.CaptionStyleCompat;
+import androidx.media3.ui.PlayerView;
+import androidx.media3.ui.SubtitleView;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.InputStream;
@@ -41,6 +50,91 @@ public final class SubtitleEngine {
     });
 
     private SubtitleEngine() {}
+
+    // --- Preferencias visuales de subtítulos (estilo Vyse TV) ---
+    private static final String PREF_SUB_STYLE = "leotv_subtitle_style";
+    public static final int BG_SEMITRANSPARENT = 0;
+    public static final int BG_SOLID = 1;
+    public static final int BG_NONE = 2;
+
+    public static final class SubtitleStyle {
+        public String defaultLang; // "es", "en", "pt", "off"
+        public int textSizeSp;     // 18, 22, 26, 32, 40
+        public boolean bold;
+        public boolean italic;
+        public int textColor;      // Color.WHITE, amarillo, cian, verde
+        public int bgMode;         // BG_SEMITRANSPARENT, BG_SOLID, BG_NONE
+
+        public SubtitleStyle(String defaultLang, int textSizeSp, boolean bold, boolean italic, int textColor, int bgMode) {
+            this.defaultLang = defaultLang;
+            this.textSizeSp = textSizeSp;
+            this.bold = bold;
+            this.italic = italic;
+            this.textColor = textColor;
+            this.bgMode = bgMode;
+        }
+
+        public int resolvedBackgroundColor() {
+            if (bgMode == BG_SOLID) return Color.argb(245, 0, 0, 0);
+            if (bgMode == BG_NONE) return Color.TRANSPARENT;
+            return Color.argb(175, 0, 0, 0);
+        }
+
+        public Typeface resolvedTypeface() {
+            int style = Typeface.NORMAL;
+            if (bold && italic) style = Typeface.BOLD_ITALIC;
+            else if (bold) style = Typeface.BOLD;
+            else if (italic) style = Typeface.ITALIC;
+            return Typeface.create(Typeface.SANS_SERIF, style);
+        }
+    }
+
+    public static SubtitleStyle loadStyle(Context ctx) {
+        if (ctx == null) {
+            return new SubtitleStyle("es", 24, true, false, Color.WHITE, BG_SEMITRANSPARENT);
+        }
+        SharedPreferences sp = ctx.getSharedPreferences(PREF_SUB_STYLE, Context.MODE_PRIVATE);
+        return new SubtitleStyle(
+                sp.getString("lang", "es"),
+                sp.getInt("size_sp", 24),
+                sp.getBoolean("bold", true),
+                sp.getBoolean("italic", false),
+                sp.getInt("color", Color.WHITE),
+                sp.getInt("bg_mode", BG_SEMITRANSPARENT));
+    }
+
+    public static void saveStyle(Context ctx, SubtitleStyle s) {
+        if (ctx == null || s == null) return;
+        ctx.getSharedPreferences(PREF_SUB_STYLE, Context.MODE_PRIVATE).edit()
+                .putString("lang", s.defaultLang != null ? s.defaultLang : "es")
+                .putInt("size_sp", s.textSizeSp)
+                .putBoolean("bold", s.bold)
+                .putBoolean("italic", s.italic)
+                .putInt("color", s.textColor)
+                .putInt("bg_mode", s.bgMode)
+                .apply();
+    }
+
+    public static void applyStyleToPlayerView(Context ctx, PlayerView playerView) {
+        if (ctx == null || playerView == null) return;
+        SubtitleView subView = playerView.getSubtitleView();
+        if (subView == null) return;
+        SubtitleStyle s = loadStyle(ctx);
+        int edgeType = (s.bgMode == BG_NONE)
+                ? CaptionStyleCompat.EDGE_TYPE_OUTLINE
+                : CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW;
+        CaptionStyleCompat styleCompat = new CaptionStyleCompat(
+                s.textColor,
+                s.resolvedBackgroundColor(),
+                Color.TRANSPARENT,
+                edgeType,
+                Color.BLACK,
+                s.resolvedTypeface());
+        subView.setApplyEmbeddedStyles(false);
+        subView.setApplyEmbeddedFontSizes(false);
+        subView.setStyle(styleCompat);
+        subView.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, s.textSizeSp);
+    }
 
     /**
      * Busca subtítulos en español en OpenSubtitles v3.

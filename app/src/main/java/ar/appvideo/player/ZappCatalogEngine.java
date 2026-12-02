@@ -1723,6 +1723,82 @@ public final class ZappCatalogEngine {
         return getSavedList(ctx, KEY_HIST);
     }
 
+    public static List<CatalogData.Entry> fetchSimilarTitles(CatalogData.Entry entry) {
+        List<CatalogData.Entry> out = new ArrayList<>();
+        if (entry == null)
+            return out;
+        try {
+            boolean isMovie = entry.isMovie();
+            long tmdbId = entry.tmdb > 0 ? entry.tmdb
+                    : (isMovie ? resolveTmdbMovieId(entry) : resolveTmdbTvId(entry));
+            if (tmdbId <= 0)
+                return out;
+            String apiKey = RatingEngine.getTmdbKey();
+            String type = isMovie ? "movie" : "tv";
+            String[] endpoints = new String[] {
+                    "https://api.themoviedb.org/3/" + type + "/" + tmdbId + "/recommendations?api_key=" + apiKey + "&language=es-MX&page=1",
+                    "https://api.themoviedb.org/3/" + type + "/" + tmdbId + "/similar?api_key=" + apiKey + "&language=es-MX&page=1"
+            };
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (String ep : endpoints) {
+                if (out.size() >= 14)
+                    break;
+                try {
+                    JSONObject resp = new JSONObject(HttpSupport.text(ep, "https://www.themoviedb.org/"));
+                    JSONArray arr = resp.optJSONArray("results");
+                    if (arr == null)
+                        continue;
+                    for (int i = 0; i < arr.length() && out.size() < 14; i++) {
+                        JSONObject r = arr.optJSONObject(i);
+                        if (r == null)
+                            continue;
+                        String title = isMovie ? r.optString("title", "") : r.optString("name", "");
+                        String orig = isMovie ? r.optString("original_title", "") : r.optString("original_name", "");
+                        if (title.isEmpty())
+                            title = orig;
+                        if (title.isEmpty())
+                            continue;
+                        String key = normalizeForSearch(title);
+                        if (!seen.add(key))
+                            continue;
+                        String dateStr = isMovie ? r.optString("release_date", "") : r.optString("first_air_date", "");
+                        int year = 0;
+                        if (dateStr.length() >= 4) {
+                            try {
+                                year = Integer.parseInt(dateStr.substring(0, 4));
+                            } catch (Exception ignored) {
+                            }
+                        }
+                        String posterPath = r.optString("poster_path", "");
+                        String backdropPath = r.optString("backdrop_path", "");
+                        String poster = (!posterPath.isEmpty() && !"null".equals(posterPath))
+                                ? ("https://image.tmdb.org/t/p/w342" + posterPath)
+                                : "";
+                        String backdrop = (!backdropPath.isEmpty() && !"null".equals(backdropPath))
+                                ? ("https://image.tmdb.org/t/p/w780" + backdropPath)
+                                : poster;
+                        JSONObject item = new JSONObject();
+                        item.put("tmdb_id", r.optLong("id", 0));
+                        item.put("catalog_item_id", r.optLong("id", 0));
+                        item.put("title", title);
+                        item.put("original_title", orig);
+                        item.put("kind", isMovie ? "movie" : "serie");
+                        item.put("year", year);
+                        item.put("vote_average", r.optDouble("vote_average", 0.0));
+                        item.put("poster_path", poster);
+                        item.put("backdrop_path", backdrop);
+                        item.put("overview", r.optString("overview", "").trim());
+                        item.put("provider_name", "CineHax");
+                        out.add(new CatalogData.Entry(item, "CineHax"));
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
     private static List<CatalogData.Entry> getSavedList(Context ctx, String prefKey) {
         List<CatalogData.Entry> out = new ArrayList<>();
         try {
