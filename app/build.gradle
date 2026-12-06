@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'ar.appvideo.player'
     compileSdk 35
-    defaultConfig { applicationId 'ar.appvideo.player'; minSdk 23; targetSdk 28; versionCode 76; versionName '0.71.0' }
+    defaultConfig { applicationId 'ar.appvideo.player'; minSdk 23; targetSdk 28; versionCode 77; versionName '0.71.1' }
     lint {
         abortOnError false
         checkReleaseBuilds false

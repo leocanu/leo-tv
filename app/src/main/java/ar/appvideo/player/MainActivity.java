@@ -11452,10 +11452,25 @@ public class MainActivity extends Activity {
                                 continue;
                             try {
                                 CatalogData.CatalogPage cp = vp.catalog(entry.isMovie() ? "movie" : "serie", q, 1);
+                                java.util.List<CatalogData.Entry> matchedCands = new java.util.ArrayList<>();
                                 for (CatalogData.Entry cand : cp.entries) {
-                                    if (!isTitleMatch(cleanTitle, cand.title, entry.originalTitle)) {
-                                        continue;
+                                    if (isTitleMatch(cleanTitle, cand.title, entry.originalTitle)) {
+                                        matchedCands.add(cand);
                                     }
+                                }
+                                java.util.Collections.sort(matchedCands, (a, b) -> {
+                                    String at = ((a.title != null ? a.title : "") + " " + (a.pageUrl != null ? a.pageUrl : "")).toLowerCase(java.util.Locale.ROOT);
+                                    String bt = ((b.title != null ? b.title : "") + " " + (b.pageUrl != null ? b.pageUrl : "")).toLowerCase(java.util.Locale.ROOT);
+                                    int aAudio = at.contains("latino") ? 0 : ((at.contains("castellano") || at.contains("sub")) ? 2 : 1);
+                                    int bAudio = bt.contains("latino") ? 0 : ((bt.contains("castellano") || bt.contains("sub")) ? 2 : 1);
+                                    if (entry.year > 0) {
+                                        boolean aYear = (a.year == entry.year) || at.contains(String.valueOf(entry.year));
+                                        boolean bYear = (b.year == entry.year) || bt.contains(String.valueOf(entry.year));
+                                        if (aYear != bYear) return aYear ? -1 : 1;
+                                    }
+                                    return Integer.compare(aAudio, bAudio);
+                                });
+                                for (CatalogData.Entry cand : matchedCands) {
                                     try {
                                         link = vp.resolve(cand, trySeason, tryEpisode);
                                         if (link != null) {
