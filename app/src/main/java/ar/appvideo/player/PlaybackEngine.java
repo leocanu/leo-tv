@@ -27,6 +27,7 @@ public final class PlaybackEngine {
     private static final String PREF_NAME = "leo_playback_history";
     private static final String KEY_ITEMS = "continue_watching_items";
     private static final String KEY_WATCHED_SET = "watched_episodes_set";
+    private static final String KEY_RECENT_PLAYS = "recent_plays_history_v1";
     private static final long MIN_RESUME_TIME_MS = 10000; // Al menos 10 segundos para reanudar
 
     public static class PlaybackProgress {
@@ -235,6 +236,135 @@ public final class PlaybackEngine {
             }
         } catch (Exception ignored) {}
         return false;
+    }
+
+    /** Elemento persistente del historial completo de reproducidos recientemente (sobrevive a actualizaciones OTA) */
+    public static class RecentPlay {
+        public final String title;
+        public final String baseTitle;
+        public final String originalTitle;
+        public final String poster;
+        public final String provider;
+        public final String kind;
+        public final int season;
+        public final int episode;
+        public final long tmdb;
+        public final int year;
+        public final String pageUrl;
+        public final String streamUrl;
+        public final long playedAt;
+
+        public RecentPlay(String title, String baseTitle, String originalTitle, String poster, String provider,
+                          String kind, int season, int episode, long tmdb, int year,
+                          String pageUrl, String streamUrl, long playedAt) {
+            this.title = title != null ? title : "";
+            this.baseTitle = baseTitle != null ? baseTitle : "";
+            this.originalTitle = originalTitle != null ? originalTitle : "";
+            this.poster = poster != null ? poster : "";
+            this.provider = (provider != null && !provider.trim().isEmpty()) ? provider.trim() : "CineHax";
+            this.kind = (kind != null && !kind.trim().isEmpty()) ? kind.trim() : "movie";
+            this.season = season;
+            this.episode = episode;
+            this.tmdb = tmdb;
+            this.year = year;
+            this.pageUrl = pageUrl != null ? pageUrl : "";
+            this.streamUrl = streamUrl != null ? streamUrl : "";
+            this.playedAt = playedAt;
+        }
+    }
+
+    /** Registra un título reproducido con su servidor exacto y datos de capítulo */
+    public static void recordRecentPlay(Context ctx, String title, String baseTitle, String originalTitle,
+                                        String poster, String provider, String kind, int season, int episode,
+                                        long tmdb, int year, String pageUrl, String streamUrl) {
+        if (ctx == null || title == null || title.trim().isEmpty()) return;
+        SharedPreferences sp = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        try {
+            String cleanTitle = title.trim();
+            String cleanBase = (baseTitle != null && !baseTitle.trim().isEmpty())
+                    ? baseTitle.trim()
+                    : cleanTitle.replaceAll("\\s*·\\s*T\\d+\\s*E\\d+.*$", "").trim();
+            String cleanProv = (provider != null && !provider.trim().isEmpty()) ? provider.trim() : "CineHax";
+            String dedupKey = (cleanBase + "|" + season + "|" + episode + "|" + cleanProv).toLowerCase(Locale.ROOT);
+
+            JSONArray arr = new JSONArray(sp.getString(KEY_RECENT_PLAYS, "[]"));
+            JSONArray updated = new JSONArray();
+
+            JSONObject obj = new JSONObject();
+            obj.put("title", cleanTitle);
+            obj.put("baseTitle", cleanBase);
+            obj.put("originalTitle", originalTitle != null ? originalTitle : "");
+            obj.put("poster", poster != null ? poster : "");
+            obj.put("provider", cleanProv);
+            obj.put("kind", kind != null ? kind : "movie");
+            obj.put("season", season);
+            obj.put("episode", episode);
+            obj.put("tmdb", tmdb);
+            obj.put("year", year);
+            obj.put("pageUrl", pageUrl != null ? pageUrl : "");
+            obj.put("streamUrl", streamUrl != null ? streamUrl : "");
+            obj.put("playedAt", System.currentTimeMillis());
+            updated.put(obj);
+
+            for (int i = 0; i < arr.length() && updated.length() < 50; i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                String k = (o.optString("baseTitle", o.optString("title", "")) + "|"
+                        + o.optInt("season", 0) + "|" + o.optInt("episode", 0) + "|"
+                        + o.optString("provider", "")).toLowerCase(Locale.ROOT);
+                if (!k.equals(dedupKey)) {
+                    updated.put(o);
+                }
+            }
+            sp.edit().putString(KEY_RECENT_PLAYS, updated.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    /** Devuelve la lista de reproducidos recientemente ordenados del más nuevo al más antiguo */
+    public static List<RecentPlay> getRecentPlays(Context ctx) {
+        List<RecentPlay> list = new ArrayList<>();
+        if (ctx == null) return list;
+        SharedPreferences sp = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        try {
+            JSONArray arr = new JSONArray(sp.getString(KEY_RECENT_PLAYS, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                list.add(new RecentPlay(
+                        o.optString("title"),
+                        o.optString("baseTitle"),
+                        o.optString("originalTitle"),
+                        o.optString("poster"),
+                        o.optString("provider"),
+                        o.optString("kind"),
+                        o.optInt("season", 0),
+                        o.optInt("episode", 0),
+                        o.optLong("tmdb", 0),
+                        o.optInt("year", 0),
+                        o.optString("pageUrl"),
+                        o.optString("streamUrl"),
+                        o.optLong("playedAt", 0)
+                ));
+            }
+        } catch (Exception ignored) {}
+        return list;
+    }
+
+    /** Borra el historial de reproducidos recientemente */
+    public static void clearRecentPlays(Context ctx) {
+        if (ctx == null) return;
+        ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                .edit().putString(KEY_RECENT_PLAYS, "[]").apply();
+    }
+
+    /** Formatea la fecha/hora de reproducción de forma legible */
+    public static String formatPlayedAt(long timestampMs) {
+        if (timestampMs <= 0) return "";
+        long diff = System.currentTimeMillis() - timestampMs;
+        if (diff < 60_000L) return "Recién";
+        if (diff < 3_600_000L) return "Hace " + (diff / 60_000L) + " min";
+        java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("dd/MM HH:mm", Locale.getDefault());
+        return sdf.format(new java.util.Date(timestampMs));
     }
 
     /** Lista completa de elementos en 'Continuar viendo' */
