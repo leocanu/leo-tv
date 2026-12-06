@@ -28,7 +28,8 @@ public final class LiveTvEngine {
         public final String epgTitle;
         public final String epgNext;
 
-        public LiveChannel(String id, String name, String category, String streamUrl, String backupUrl, String logoUrl, String quality, String epgTitle, String epgNext) {
+        public LiveChannel(String id, String name, String category, String streamUrl, String backupUrl, String logoUrl,
+                String quality, String epgTitle, String epgNext) {
             this.id = id;
             this.name = name;
             this.category = category;
@@ -68,8 +69,7 @@ public final class LiveTvEngine {
                     o.optString("logoUrl", ""),
                     o.optString("quality", "HD"),
                     o.optString("epgTitle", "En emisión"),
-                    o.optString("epgNext", "Siguiente programa")
-            );
+                    o.optString("epgNext", "Siguiente programa"));
         }
     }
 
@@ -157,8 +157,8 @@ public final class LiveTvEngine {
                     "HD 1080p", "Las Noticias de las 26 · En directo", "Resumen Internacional 24H"));
 
             list.add(new LiveChannel("ar_a24", "A24 Noticias", "argentina",
-                    "http://superxlatino.com:8880/live/IptvLobito/wfvsRxSPThXr/490446.m3u8",
                     "http://superxlatino.com:8880/live/IptvLobito/wfvsRxSPThXr/490464.m3u8",
+                    "http://superxlatino.com:8880/live/IptvLobito/wfvsRxSPThXr/490467.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/A24_logo_2021.svg/500px-A24_logo_2021.svg.png",
                     "HD 1080p", "El Noticiero de A24 · En Vivo", "Debate Abierto"));
 
@@ -363,24 +363,26 @@ public final class LiveTvEngine {
                     "FHD 1080p", "Hostelería & Partidos Bar", "Fútbol Español"));
         } else if ("iptv_elmatematico".equals(catId)) {
             list.add(new LiveChannel("mat_daznlaliga", "ES: (HD) DAZN LaLiga", "iptv_elmatematico",
-                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/243",
-                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/244",
+                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/live/7741782596139/10b6962e94db/243.m3u8",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/243.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/DAZN_logo.svg/500px-DAZN_logo.svg.png",
                     "HD 1080p", "LaLiga EA Sports · El Matemático", "Fútbol de Primera"));
 
             list.add(new LiveChannel("mat_dazn2", "ES: DAZN LaLiga 2", "iptv_elmatematico",
-                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/128942", "",
+                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/live/7741782596139/10b6962e94db/128942.m3u8",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/128942.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/DAZN_logo.svg/500px-DAZN_logo.svg.png",
                     "HD 1080p", "LaLiga EA Sports · Canal 2", "Partidos en simultáneo"));
 
             list.add(new LiveChannel("mat_mlaliga", "ES: (HD) Movistar+ LaLiga", "iptv_elmatematico",
-                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/252",
-                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/253",
+                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/live/7741782596139/10b6962e94db/252.m3u8",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/252.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Movistar_Plus%2B_2021.svg/500px-Movistar_Plus%2B_2021.svg.png",
                     "HD 1080p", "LaLiga Santander & Partidazo", "Fútbol Español"));
 
             list.add(new LiveChannel("mat_daznf1", "ES: (HD) DAZN F1", "iptv_elmatematico",
-                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/56469", "",
+                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/live/7741782596139/10b6962e94db/56469.m3u8",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/56469.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/F1.svg/500px-F1.svg.png",
                     "HD 1080p", "Fórmula 1 · Entrenamientos y Carrera", "F1 en Vivo"));
         } else if ("iptv_superxlatino".equals(catId)) {
@@ -447,8 +449,8 @@ public final class LiveTvEngine {
                     "HD 1080p", "La Mañana de Canal 26", "Guerra y Geopolítica Global"));
 
             list.add(new LiveChannel("not_a24", "A24 Noticias", "noticias",
-                    "http://superxlatino.com:8880/live/IptvLobito/wfvsRxSPThXr/490446.m3u8",
                     "http://superxlatino.com:8880/live/IptvLobito/wfvsRxSPThXr/490464.m3u8",
+                    "http://superxlatino.com:8880/live/IptvLobito/wfvsRxSPThXr/490467.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/A24_logo_2021.svg/500px-A24_logo_2021.svg.png",
                     "HD 1080p", "El Noticiero de A24", "Debate Abierto"));
 
@@ -458,17 +460,20 @@ public final class LiveTvEngine {
                     "HD 1080p", "Telemax Noticias y Actualidad", "Música y Deportes"));
         } else if ("cine".equals(catId)) {
             list.add(new LiveChannel("cine_pluto_estelar", "Pluto TV Cine Estelar", "cine",
-                    "http://service-stitcher.clusters.pluto.tv/stitch/hls/channel/5d93e176b976db0009653a94/master.m3u8?advertisingId=&appName=web&appVersion=unknown&appStoreUrl=&architecture=&buildVersion=&clientDeviceType=0&deviceDNT=0&deviceId=1&deviceMake=Chrome&deviceModel=Chrome&deviceType=web&deviceVersion=unknown&includeExtendedEvents=false&sid=1&userId=", "",
+                    "http://service-stitcher.clusters.pluto.tv/stitch/hls/channel/5d93e176b976db0009653a94/master.m3u8?advertisingId=&appName=web&appVersion=unknown&appStoreUrl=&architecture=&buildVersion=&clientDeviceType=0&deviceDNT=0&deviceId=1&deviceMake=Chrome&deviceModel=Chrome&deviceType=web&deviceVersion=unknown&includeExtendedEvents=false&sid=1&userId=",
+                    "",
                     "https://i.imgur.com/8QO9n8R.png",
                     "HD 1080p", "Grandes Éxitos de Hollywood", "Cine Internacional 24/7"));
 
             list.add(new LiveChannel("cine_pluto_accion", "Pluto TV Cine Acción", "cine",
-                    "http://service-stitcher.clusters.pluto.tv/stitch/hls/channel/5d93e180b976db0009653a98/master.m3u8?advertisingId=&appName=web&appVersion=unknown&appStoreUrl=&architecture=&buildVersion=&clientDeviceType=0&deviceDNT=0&deviceId=1&deviceMake=Chrome&deviceModel=Chrome&deviceType=web&deviceVersion=unknown&includeExtendedEvents=false&sid=1&userId=", "",
+                    "http://service-stitcher.clusters.pluto.tv/stitch/hls/channel/5d93e180b976db0009653a98/master.m3u8?advertisingId=&appName=web&appVersion=unknown&appStoreUrl=&architecture=&buildVersion=&clientDeviceType=0&deviceDNT=0&deviceId=1&deviceMake=Chrome&deviceModel=Chrome&deviceType=web&deviceVersion=unknown&includeExtendedEvents=false&sid=1&userId=",
+                    "",
                     "https://i.imgur.com/8QO9n8R.png",
                     "HD 1080p", "Adrenalina y Suspense", "Películas de Acción y Aventura"));
 
             list.add(new LiveChannel("cine_pluto_drama", "Pluto TV Cine Drama", "cine",
-                    "http://service-stitcher.clusters.pluto.tv/stitch/hls/channel/5d93e18ab976db0009653a9c/master.m3u8?advertisingId=&appName=web&appVersion=unknown&appStoreUrl=&architecture=&buildVersion=&clientDeviceType=0&deviceDNT=0&deviceId=1&deviceMake=Chrome&deviceModel=Chrome&deviceType=web&deviceVersion=unknown&includeExtendedEvents=false&sid=1&userId=", "",
+                    "http://service-stitcher.clusters.pluto.tv/stitch/hls/channel/5d93e18ab976db0009653a9c/master.m3u8?advertisingId=&appName=web&appVersion=unknown&appStoreUrl=&architecture=&buildVersion=&clientDeviceType=0&deviceDNT=0&deviceId=1&deviceMake=Chrome&deviceModel=Chrome&deviceType=web&deviceVersion=unknown&includeExtendedEvents=false&sid=1&userId=",
+                    "",
                     "https://i.imgur.com/8QO9n8R.png",
                     "HD 1080p", "Cine Dramático y Romántico", "Historias Emocionantes y Premiadas"));
 
@@ -518,12 +523,14 @@ public final class LiveTvEngine {
                     "HD 720p", "Grandes Clásicos del Cine", "Joyas del Séptimo Arte"));
 
             list.add(new LiveChannel("cine_zylo_friki", "Zylo Cine Friki", "cine",
-                    "https://d2mr4fu91mjx9m.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rb0tx75ojbc5u/CineFriki_ES.m3u8", "",
+                    "https://d2mr4fu91mjx9m.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-rb0tx75ojbc5u/CineFriki_ES.m3u8",
+                    "",
                     "https://i.imgur.com/8QO9n8R.png",
                     "HD 1080p", "Ciencia Ficción, Culto y Anime", "Cine Friki en Español"));
 
             list.add(new LiveChannel("cine_zylo_western", "Zylo Cine Western", "cine",
-                    "https://d2nq34q0i1r3la.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-awohw8g217ho8/CineWestern_ES.m3u8", "",
+                    "https://d2nq34q0i1r3la.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-awohw8g217ho8/CineWestern_ES.m3u8",
+                    "",
                     "https://i.imgur.com/8QO9n8R.png",
                     "HD 1080p", "Clásicos del Viejo Oeste", "Westerns y Forajidos"));
 
@@ -603,7 +610,8 @@ public final class LiveTvEngine {
 
     public static List<LiveChannel> getFavorites(Context ctx) {
         List<LiveChannel> favs = new ArrayList<>();
-        if (ctx == null) return favs;
+        if (ctx == null)
+            return favs;
         try {
             SharedPreferences sp = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
             String raw = sp.getString(KEY_FAVS, "[]");
@@ -611,21 +619,25 @@ public final class LiveTvEngine {
             for (int i = 0; i < arr.length(); i++) {
                 favs.add(LiveChannel.fromJson(arr.getJSONObject(i)));
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         return favs;
     }
 
     public static boolean isFavorite(Context ctx, String channelId) {
-        if (ctx == null || channelId == null) return false;
+        if (ctx == null || channelId == null)
+            return false;
         List<LiveChannel> favs = getFavorites(ctx);
         for (LiveChannel c : favs) {
-            if (channelId.equals(c.id)) return true;
+            if (channelId.equals(c.id))
+                return true;
         }
         return false;
     }
 
     public static boolean toggleFavorite(Context ctx, LiveChannel ch) {
-        if (ctx == null || ch == null) return false;
+        if (ctx == null || ch == null)
+            return false;
         List<LiveChannel> favs = getFavorites(ctx);
         boolean found = false;
         Iterator<LiveChannel> it = favs.iterator();
@@ -651,12 +663,14 @@ public final class LiveTvEngine {
             }
             SharedPreferences sp = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
             sp.edit().putString(KEY_FAVS, arr.toString()).apply();
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
     }
 
     public static List<LiveChannel> getRecents(Context ctx) {
         List<LiveChannel> recents = new ArrayList<>();
-        if (ctx == null) return recents;
+        if (ctx == null)
+            return recents;
         try {
             SharedPreferences sp = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
             String raw = sp.getString(KEY_RECENTS, "[]");
@@ -664,12 +678,14 @@ public final class LiveTvEngine {
             for (int i = 0; i < arr.length(); i++) {
                 recents.add(LiveChannel.fromJson(arr.getJSONObject(i)));
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         return recents;
     }
 
     public static void addRecent(Context ctx, LiveChannel ch) {
-        if (ctx == null || ch == null) return;
+        if (ctx == null || ch == null)
+            return;
         List<LiveChannel> list = getRecents(ctx);
         Iterator<LiveChannel> it = list.iterator();
         while (it.hasNext()) {
@@ -688,11 +704,13 @@ public final class LiveTvEngine {
             }
             SharedPreferences sp = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
             sp.edit().putString(KEY_RECENTS, arr.toString()).apply();
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
     }
 
     public interface M3uCallback {
         void onSuccess(List<LiveChannel> channels);
+
         void onError(String message);
     }
 
@@ -726,7 +744,8 @@ public final class LiveTvEngine {
                             group = mGroup.find() ? mGroup.group(1) : categoryTag;
                         } else if (title != null && (line.startsWith("http://") || line.startsWith("https://"))) {
                             String id = "m3u_" + Math.abs((title + line).hashCode());
-                            channels.add(new LiveChannel(id, title, group, line, "", logo, "HD", "En directo", "Guía 24/7"));
+                            channels.add(
+                                    new LiveChannel(id, title, group, line, "", logo, "HD", "En directo", "Guía 24/7"));
                             title = null;
                             logo = "";
                         }
@@ -740,8 +759,10 @@ public final class LiveTvEngine {
 
             final String finalErr = err;
             if (cb != null) {
-                if (finalErr != null) cb.onError(finalErr);
-                else cb.onSuccess(channels);
+                if (finalErr != null)
+                    cb.onError(finalErr);
+                else
+                    cb.onSuccess(channels);
             }
         }, "live-m3u-parse").start();
     }
@@ -756,7 +777,8 @@ public final class LiveTvEngine {
         public final String icon;
         public final String logoUrl;
 
-        public LiveSportEvent(String id, String title, String tournament, String timeStatus, boolean isLiveNow, String streamUrl, String icon, String logoUrl) {
+        public LiveSportEvent(String id, String title, String tournament, String timeStatus, boolean isLiveNow,
+                String streamUrl, String icon, String logoUrl) {
             this.id = id;
             this.title = title;
             this.tournament = tournament;
@@ -793,13 +815,13 @@ public final class LiveTvEngine {
                     o.optBoolean("isLiveNow", true),
                     o.optString("streamUrl"),
                     o.optString("icon", "⚽"),
-                    o.optString("logoUrl", "")
-            );
+                    o.optString("logoUrl", ""));
         }
     }
 
     public static String mapSportChannelToDirectStream(String candidateName, String desc) {
-        String combined = ((candidateName != null ? candidateName : "") + " " + (desc != null ? desc : "")).toLowerCase();
+        String combined = ((candidateName != null ? candidateName : "") + " " + (desc != null ? desc : ""))
+                .toLowerCase();
         if (combined.contains("espn premium") || combined.contains("espn ar") || combined.contains("espn 4")) {
             return "http://dejatedemamadas.neospaxy.top:8080/2071731269309618/53fe1f9c7510/52470";
         }
@@ -809,7 +831,8 @@ public final class LiveTvEngine {
         if (combined.contains("tyc") || combined.contains("tyc sports")) {
             return "http://dejatedemamadas.neospaxy.top:8080/2071731269309618/53fe1f9c7510/9979";
         }
-        if (combined.contains("fox sports 1") || combined.contains("fox sports ar") || (combined.contains("fox sports") && !combined.contains("2") && !combined.contains("3"))) {
+        if (combined.contains("fox sports 1") || combined.contains("fox sports ar")
+                || (combined.contains("fox sports") && !combined.contains("2") && !combined.contains("3"))) {
             return "http://dejatedemamadas.neospaxy.top:8080/2071731269309618/53fe1f9c7510/9982";
         }
         if (combined.contains("fox sports 2")) {
@@ -863,13 +886,17 @@ public final class LiveTvEngine {
                     if (data != null && data.length() > 0) {
                         for (int i = 0; i < data.length() && list.size() < 25; i++) {
                             JSONObject item = data.optJSONObject(i);
-                            if (item == null) continue;
+                            if (item == null)
+                                continue;
                             JSONObject attr = item.optJSONObject("attributes");
-                            if (attr == null) continue;
+                            if (attr == null)
+                                continue;
 
-                            String desc = attr.optString("diary_description", "Partido en Vivo").replace("\n", " ").trim();
+                            String desc = attr.optString("diary_description", "Partido en Vivo").replace("\n", " ")
+                                    .trim();
                             String hour = attr.optString("diary_hour", "20:00");
-                            if (hour.length() >= 5) hour = hour.substring(0, 5);
+                            if (hour.length() >= 5)
+                                hour = hour.substring(0, 5);
 
                             String countryName = "Fútbol";
                             String icon = "⚽";
@@ -885,11 +912,16 @@ public final class LiveTvEngine {
                             }
                             String lowDesc = desc.toLowerCase();
                             String lowCountry = countryName.toLowerCase();
-                            if (lowCountry.contains("nba") || lowDesc.contains("nba") || lowDesc.contains("basketball")) icon = "🏀";
-                            else if (lowCountry.contains("f1") || lowDesc.contains("f1") || lowDesc.contains("formula")) icon = "🏎️";
-                            else if (lowCountry.contains("nfl") || lowDesc.contains("nfl")) icon = "🏈";
-                            else if (lowCountry.contains("tenis") || lowDesc.contains("atp")) icon = "🎾";
-                            else if (lowCountry.contains("nhl") || lowDesc.contains("hockey")) icon = "🏒";
+                            if (lowCountry.contains("nba") || lowDesc.contains("nba") || lowDesc.contains("basketball"))
+                                icon = "🏀";
+                            else if (lowCountry.contains("f1") || lowDesc.contains("f1") || lowDesc.contains("formula"))
+                                icon = "🏎️";
+                            else if (lowCountry.contains("nfl") || lowDesc.contains("nfl"))
+                                icon = "🏈";
+                            else if (lowCountry.contains("tenis") || lowDesc.contains("atp"))
+                                icon = "🎾";
+                            else if (lowCountry.contains("nhl") || lowDesc.contains("hockey"))
+                                icon = "🏒";
 
                             String channelTitle = countryName;
                             String streamTarget = "";
@@ -901,14 +933,18 @@ public final class LiveTvEngine {
                                     // Buscar preferentemente una fuente directa o sin DRM
                                     for (int ej = 0; ej < eData.length(); ej++) {
                                         JSONObject embObj = eData.optJSONObject(ej);
-                                        if (embObj == null) continue;
+                                        if (embObj == null)
+                                            continue;
                                         JSONObject embAttr = embObj.optJSONObject("attributes");
-                                        if (embAttr == null) continue;
+                                        if (embAttr == null)
+                                            continue;
                                         String rawIframe = embAttr.optString("embed_iframe", "");
                                         String candidateName = embAttr.optString("embed_name", countryName);
-                                        if (rawIframe.isEmpty()) continue;
+                                        if (rawIframe.isEmpty())
+                                            continue;
 
-                                        // Priorizar stream directo verificado si el canal es conocido (TyC, ESPN, TNT, Fox, DSports, DAZN)
+                                        // Priorizar stream directo verificado si el canal es conocido (TyC, ESPN, TNT,
+                                        // Fox, DSports, DAZN)
                                         String directVerified = mapSportChannelToDirectStream(candidateName, desc);
                                         if (directVerified != null && !directVerified.isEmpty()) {
                                             streamTarget = directVerified;
@@ -923,10 +959,13 @@ public final class LiveTvEngine {
                                                 int rIdx = rawIframe.indexOf("r=");
                                                 String b64 = rawIframe.substring(rIdx + 2);
                                                 int amp = b64.indexOf('&');
-                                                if (amp > 0) b64 = b64.substring(0, amp);
-                                                byte[] dec = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                                                if (amp > 0)
+                                                    b64 = b64.substring(0, amp);
+                                                byte[] dec = android.util.Base64.decode(b64,
+                                                        android.util.Base64.DEFAULT);
                                                 resolvedCandidate = new String(dec, "UTF-8").trim();
-                                            } catch (Exception ignored) {}
+                                            } catch (Exception ignored) {
+                                            }
                                         } else if (rawIframe.startsWith("/")) {
                                             resolvedCandidate = "https://futbol-libre.app" + rawIframe;
                                         }
@@ -937,7 +976,8 @@ public final class LiveTvEngine {
                                         }
 
                                         // Si encontramos una fuente limpia no DRM, la elegimos de inmediato
-                                        if (!resolvedCandidate.contains("/drm/") && !resolvedCandidate.contains("drm/")) {
+                                        if (!resolvedCandidate.contains("/drm/")
+                                                && !resolvedCandidate.contains("drm/")) {
                                             streamTarget = resolvedCandidate;
                                             channelTitle = candidateName;
                                             break;
@@ -956,7 +996,8 @@ public final class LiveTvEngine {
 
                             if (!streamTarget.isEmpty()) {
                                 String id = "diary_" + item.optInt("id", i);
-                                list.add(new LiveSportEvent(id, desc, countryName + " · " + channelTitle, "⏰ " + hour + " · En Vivo", true, streamTarget, icon, ""));
+                                list.add(new LiveSportEvent(id, desc, countryName + " · " + channelTitle,
+                                        "⏰ " + hour + " · En Vivo", true, streamTarget, icon, ""));
                             }
                         }
 
@@ -980,14 +1021,16 @@ public final class LiveTvEngine {
                 for (int i = 0; i < arr.length(); i++) {
                     list.add(LiveSportEvent.fromJson(arr.getJSONObject(i)));
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
 
         return list;
     }
 
     public static String resolveDynamicStream(String rawUrl, Map<String, String> outHeaders) {
-        if (rawUrl == null || rawUrl.isEmpty()) return "";
+        if (rawUrl == null || rawUrl.isEmpty())
+            return "";
         if (GiaP2pEngine.isGiaUrl(rawUrl)) {
             String giaResolved = GiaP2pEngine.resolve(rawUrl, outHeaders);
             if (giaResolved != null && !giaResolved.isEmpty()) {
@@ -1009,14 +1052,17 @@ public final class LiveTvEngine {
             int rIdx = target.indexOf("r=");
             String b64 = target.substring(rIdx + 2);
             int amp = b64.indexOf('&');
-            if (amp > 0) b64 = b64.substring(0, amp);
+            if (amp > 0)
+                b64 = b64.substring(0, amp);
             try {
                 byte[] decoded = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
                 target = new String(decoded, "UTF-8").trim();
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
 
-        // Si mapea directamente a un canal deportivo oficial verificado, devolverlo de inmediato
+        // Si mapea directamente a un canal deportivo oficial verificado, devolverlo de
+        // inmediato
         String directMapped = mapSportChannelToDirectStream(target, target);
         if (directMapped != null && !directMapped.isEmpty()) {
             return directMapped;
@@ -1037,7 +1083,7 @@ public final class LiveTvEngine {
                     streamName = mStream.group(1);
                 }
                 if (!streamName.isEmpty()) {
-                    String[] endpoints = new String[]{
+                    String[] endpoints = new String[] {
                             "https://tvf90.com/5.php?stream=" + streamName,
                             "https://tvf90.com/1.php?stream=" + streamName,
                             "https://tvf90.com/hd.php?stream=" + streamName
@@ -1048,9 +1094,11 @@ public final class LiveTvEngine {
                             HttpURLConnection conn = (HttpURLConnection) u.openConnection();
                             conn.setConnectTimeout(6000);
                             conn.setReadTimeout(6000);
-                            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+                            conn.setRequestProperty("User-Agent",
+                                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
                             conn.setRequestProperty("Referer", "https://tvf90.com/1.php?stream=" + streamName);
-                            BufferedReader r = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                            BufferedReader r = new BufferedReader(
+                                    new InputStreamReader(conn.getInputStream(), "UTF-8"));
                             StringBuilder sb = new StringBuilder();
                             String line;
                             while ((line = r.readLine()) != null) {
@@ -1059,17 +1107,20 @@ public final class LiveTvEngine {
                             r.close();
                             conn.disconnect();
 
-                            Matcher mM3u8 = Pattern.compile("(https?://[^\\s\"'<>]+\\.m3u8[^\\s\"'<>]*)").matcher(sb.toString());
+                            Matcher mM3u8 = Pattern.compile("(https?://[^\\s\"'<>]+\\.m3u8[^\\s\"'<>]*)")
+                                    .matcher(sb.toString());
                             if (mM3u8.find()) {
                                 String realM3u8 = mM3u8.group(1);
                                 if (outHeaders != null) {
                                     outHeaders.put("Referer", "https://tvf90.com/");
                                     outHeaders.put("Origin", "https://tvf90.com");
-                                    outHeaders.put("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+                                    outHeaders.put("User-Agent",
+                                            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
                                 }
                                 return realM3u8;
                             }
-                        } catch (Exception ignored) {}
+                        } catch (Exception ignored) {
+                        }
                     }
                 }
             } catch (Exception ex) {
@@ -1090,17 +1141,21 @@ public final class LiveTvEngine {
             } else if (target.contains("qaotic.net") || target.contains("americatv")) {
                 outHeaders.put("Referer", "https://www.americatv.com.ar/");
                 outHeaders.put("Origin", "https://www.americatv.com.ar");
-            } else if (target.contains("tvf90.com") || target.contains("ftlly.com") || target.contains("tv-90.com") || target.contains("futbollibre")) {
+            } else if (target.contains("tvf90.com") || target.contains("ftlly.com") || target.contains("tv-90.com")
+                    || target.contains("futbollibre")) {
                 outHeaders.put("Referer", "https://tvf90.com/");
                 outHeaders.put("Origin", "https://tvf90.com");
-            } else if (target.contains("flow.com.ar") || target.contains("flow.com.py") || target.contains("cvatt.com")) {
+            } else if (target.contains("flow.com.ar") || target.contains("flow.com.py")
+                    || target.contains("cvatt.com")) {
                 outHeaders.put("x-flow-origin", "Android");
                 outHeaders.put("Referer", "https://portal.app.flow.com.ar/");
-                outHeaders.put("User-Agent", "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.162 Mobile Safari/537.36");
+                outHeaders.put("User-Agent",
+                        "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.162 Mobile Safari/537.36");
             } else if (target.contains("fctv") || target.contains("garden") || target.contains("ppv")) {
                 outHeaders.put("Referer", "https://fctv33hd.garden/");
                 outHeaders.put("Origin", "https://fctv33hd.garden");
-                outHeaders.put("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+                outHeaders.put("User-Agent",
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
             }
         }
         return target;
@@ -1127,19 +1182,21 @@ public final class LiveTvEngine {
             java.io.File customFile = new java.io.File(ctx.getFilesDir(), "iptv_org_ar_custom.json");
             if (customFile.exists() && customFile.length() > 100) {
                 try (java.io.FileInputStream fis = new java.io.FileInputStream(customFile);
-                     BufferedReader br = new BufferedReader(new InputStreamReader(fis, "UTF-8"))) {
+                        BufferedReader br = new BufferedReader(new InputStreamReader(fis, "UTF-8"))) {
                     StringBuilder sb = new StringBuilder();
                     String line;
-                    while ((line = br.readLine()) != null) sb.append(line);
+                    while ((line = br.readLine()) != null)
+                        sb.append(line);
                     jsonStr = sb.toString();
                 }
             }
             if (jsonStr == null) {
                 try (java.io.InputStream is = ctx.getAssets().open("iptv_org_ar.json");
-                     BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"))) {
+                        BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"))) {
                     StringBuilder sb = new StringBuilder();
                     String line;
-                    while ((line = br.readLine()) != null) sb.append(line);
+                    while ((line = br.readLine()) != null)
+                        sb.append(line);
                     jsonStr = sb.toString();
                 }
             }
@@ -1161,8 +1218,8 @@ public final class LiveTvEngine {
                     }
                 }
                 if (!streamUrl.isEmpty()) {
-                    String epgSub = (streams != null && streams.length() > 1) 
-                            ? ("Alternativas: " + streams.length() + " señales") 
+                    String epgSub = (streams != null && streams.length() > 1)
+                            ? ("Alternativas: " + streams.length() + " señales")
                             : "Señal Oficial en Directo";
                     out.add(new LiveChannel(id, name, "iptv_org_ar", streamUrl, backupUrl, logo, "HD", group, epgSub));
                 }
@@ -1219,7 +1276,8 @@ public final class LiveTvEngine {
                         chObj.put("streams", new JSONArray());
                         channels.put(key, chObj);
                     } else {
-                        if (chObj.optString("logo").isEmpty() && !logo.isEmpty()) chObj.put("logo", logo);
+                        if (chObj.optString("logo").isEmpty() && !logo.isEmpty())
+                            chObj.put("logo", logo);
                     }
                     JSONObject sObj = new JSONObject();
                     sObj.put("url", line);
@@ -1249,7 +1307,7 @@ public final class LiveTvEngine {
             }
             java.io.File customFile = new java.io.File(ctx.getFilesDir(), "iptv_org_ar_custom.json");
             try (java.io.FileOutputStream fos = new java.io.FileOutputStream(customFile);
-                 java.io.OutputStreamWriter osw = new java.io.OutputStreamWriter(fos, "UTF-8")) {
+                    java.io.OutputStreamWriter osw = new java.io.OutputStreamWriter(fos, "UTF-8")) {
                 osw.write(outArr.toString());
             }
         }
@@ -1288,7 +1346,8 @@ public final class LiveTvEngine {
         public final List<String> categories;
         public final List<String> streamUrls;
 
-        public IptvOrgChannel(String id, String name, String logo, String country, String countryName, List<String> categories, List<String> streamUrls) {
+        public IptvOrgChannel(String id, String name, String logo, String country, String countryName,
+                List<String> categories, List<String> streamUrls) {
             this.id = id;
             this.name = name;
             this.logo = logo != null ? logo : "";
@@ -1309,13 +1368,13 @@ public final class LiveTvEngine {
         public String getLanguageCode() {
             String c = country != null ? country.toUpperCase() : "";
             if (c.equals("AR") || c.equals("ES") || c.equals("MX") || c.equals("CO") || c.equals("CL") ||
-                c.equals("PE") || c.equals("UY") || c.equals("PY") || c.equals("BO") || c.equals("EC") ||
-                c.equals("VE") || c.equals("CR") || c.equals("GT") || c.equals("HN") || c.equals("NI") ||
-                c.equals("PA") || c.equals("SV") || c.equals("DO") || c.equals("PR")) {
+                    c.equals("PE") || c.equals("UY") || c.equals("PY") || c.equals("BO") || c.equals("EC") ||
+                    c.equals("VE") || c.equals("CR") || c.equals("GT") || c.equals("HN") || c.equals("NI") ||
+                    c.equals("PA") || c.equals("SV") || c.equals("DO") || c.equals("PR")) {
                 return "es";
             }
             if (c.equals("US") || c.equals("GB") || c.equals("UK") || c.equals("CA") || c.equals("AU") ||
-                c.equals("NZ") || c.equals("IE")) {
+                    c.equals("NZ") || c.equals("IE")) {
                 return "en";
             }
             if (c.equals("BR") || c.equals("PT")) {
@@ -1347,19 +1406,21 @@ public final class LiveTvEngine {
             java.io.File customFile = new java.io.File(ctx.getFilesDir(), "iptv_catalog_updated.json");
             if (customFile.exists() && customFile.length() > 500) {
                 try (java.io.FileInputStream fis = new java.io.FileInputStream(customFile);
-                     BufferedReader br = new BufferedReader(new InputStreamReader(fis, "UTF-8"))) {
+                        BufferedReader br = new BufferedReader(new InputStreamReader(fis, "UTF-8"))) {
                     StringBuilder sb = new StringBuilder();
                     String line;
-                    while ((line = br.readLine()) != null) sb.append(line);
+                    while ((line = br.readLine()) != null)
+                        sb.append(line);
                     jsonStr = sb.toString();
                 }
             }
             if (jsonStr == null) {
                 try (java.io.InputStream is = ctx.getAssets().open("iptv_catalog.json");
-                     BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"))) {
+                        BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"))) {
                     StringBuilder sb = new StringBuilder();
                     String line;
-                    while ((line = br.readLine()) != null) sb.append(line);
+                    while ((line = br.readLine()) != null)
+                        sb.append(line);
                     jsonStr = sb.toString();
                 }
             }
@@ -1389,7 +1450,8 @@ public final class LiveTvEngine {
                             JSONObject sObj = sArr.optJSONObject(j);
                             if (sObj != null) {
                                 String u = sObj.optString("url", "");
-                                if (!u.isEmpty()) streams.add(u);
+                                if (!u.isEmpty())
+                                    streams.add(u);
                             }
                         }
                     }
@@ -1406,4 +1468,3 @@ public final class LiveTvEngine {
         return list;
     }
 }
-

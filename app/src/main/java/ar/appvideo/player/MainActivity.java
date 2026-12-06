@@ -2122,9 +2122,20 @@ public class MainActivity extends Activity {
                         startLivePlayerInternal(ch, ch.backupUrl);
                         return;
                     }
+                    Throwable cause = error;
+                    int httpCode = 0;
+                    while (cause != null) {
+                        if (cause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                            httpCode = ((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) cause).responseCode;
+                            break;
+                        }
+                        cause = cause.getCause();
+                    }
                     if (liveTvStatus != null) {
                         liveTvStatus.setVisibility(android.view.View.VISIBLE);
-                        liveTvStatus.setText("⚠️ Señal momentáneamente no disponible. Probá otro canal o recargá.");
+                        liveTvStatus.setText(httpCode == 406
+                                ? "⚠️ Servidor ocupado (HTTP 406: límite de conexiones). Probá otro canal."
+                                : "⚠️ Señal momentáneamente no disponible. Probá otro canal o recargá.");
                     }
                 }
             });
@@ -12247,8 +12258,9 @@ public class MainActivity extends Activity {
                 }
                 String message = httpCode == 403 ? "Acceso denegado por la fuente (HTTP 403). Probá otro canal."
                         : httpCode == 404 ? "La fuente no existe (HTTP 404). Probá otro canal."
-                                : httpCode > 0 ? "Error HTTP " + httpCode + " de la fuente."
-                                        : "No se pudo reproducir: " + error.getErrorCodeName();
+                                : httpCode == 406 ? "Servidor ocupado (HTTP 406: límite de conexiones alcanzado). Probá otro canal."
+                                        : httpCode > 0 ? "Error HTTP " + httpCode + " de la fuente."
+                                                : "No se pudo reproducir: " + error.getErrorCodeName();
                 showStatus(message + "  Atras para elegir otro video.");
                 if (status != null)
                     status.setVisibility(android.view.View.VISIBLE);
