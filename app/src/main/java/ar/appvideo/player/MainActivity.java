@@ -12722,6 +12722,32 @@ public class MainActivity extends Activity {
             }
 
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                android.view.View curFocus = getCurrentFocus();
+                boolean isOsdFocused = (playerOsdBar != null && playerOsdBar.getVisibility() == android.view.View.VISIBLE
+                        && (playerOsdBar.hasFocus() || (curFocus != null && curFocus.getParent() == playerOsdBar)));
+
+                if (isOsdFocused) {
+                    scheduleOsdHide(5000);
+                    if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                        return super.dispatchKeyEvent(event);
+                    } else if (event.getRepeatCount() == 0 && (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER)) {
+                        if (curFocus != null) {
+                            curFocus.performClick();
+                            return true;
+                        }
+                    } else if (event.getRepeatCount() == 0 && key == KeyEvent.KEYCODE_DPAD_DOWN) {
+                        if (playbackView != null) {
+                            playbackView.requestFocus();
+                            return true;
+                        }
+                    } else if (event.getRepeatCount() == 0 && key == KeyEvent.KEYCODE_DPAD_UP) {
+                        if (nextEpBannerBtn != null && nextEpBannerBtn.getVisibility() == android.view.View.VISIBLE) {
+                            nextEpBannerBtn.requestFocus();
+                            return true;
+                        }
+                        return true;
+                    }
+                }
 
                 if (key == KeyEvent.KEYCODE_DPAD_RIGHT || key == KeyEvent.KEYCODE_DPAD_LEFT) {
                     scheduleOsdHide(4000);
@@ -12744,25 +12770,6 @@ public class MainActivity extends Activity {
                     return true;
                 }
                 if (event.getRepeatCount() == 0) {
-                    android.view.View curFocus = getCurrentFocus();
-                    boolean isOsdFocused = (playerOsdBar != null && (playerOsdBar.hasFocus() || (curFocus != null && curFocus.getParent() == playerOsdBar)));
-
-                    if (isOsdFocused) {
-                        scheduleOsdHide(5000);
-                        if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER) {
-                            if (curFocus != null) {
-                                curFocus.performClick();
-                                return true;
-                            }
-                        } else if (key == KeyEvent.KEYCODE_DPAD_DOWN) {
-                            if (playbackView != null) {
-                                playbackView.requestFocus();
-                                return true;
-                            }
-                        } else if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                            return super.dispatchKeyEvent(event);
-                        }
-                    }
 
                     if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER
                             || key == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
