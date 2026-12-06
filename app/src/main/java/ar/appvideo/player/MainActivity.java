@@ -1158,6 +1158,12 @@ public class MainActivity extends Activity {
             mainHandler.removeCallbacks(liveTvBufferingWatchdogRunnable);
             liveTvBufferingWatchdogRunnable = null;
         }
+        if (liveTvPlayerView != null) {
+            try {
+                liveTvPlayerView.setPlayer(null);
+            } catch (Exception ignored) {
+            }
+        }
         if (liveTvPlayer != null) {
             try {
                 liveTvPlayer.stop();
@@ -1663,16 +1669,16 @@ public class MainActivity extends Activity {
             final String listUrl;
             final String listTitle;
             if ("iptv_dazn_laliga".equals(catId)) {
-                listUrl = "http://31.43.191.125:8080/get.php?username=vip5011768122994&password=95f89d016cbe&type=m3u_plus";
+                listUrl = "http://31.43.191.125:8080/get.php?username=vip5011768122994&password=95f89d016cbe&type=m3u_plus&output=m3u8";
                 listTitle = "🥇 España VIP & DAZN (13.830 Canales)";
             } else if ("iptv_elmatematico".equals(catId)) {
-                listUrl = "http://elmatematicoeseljotodejc.neospaxy.top:8080/get.php?username=7741782596139&password=10b6962e94db&type=m3u_plus";
+                listUrl = "http://elmatematicoeseljotodejc.neospaxy.top:8080/get.php?username=7741782596139&password=10b6962e94db&type=m3u_plus&output=m3u8";
                 listTitle = "🥈 El Matemático Deportes (9.807 Canales)";
             } else if ("iptv_mamadas".equals(catId)) {
-                listUrl = "http://dejatedemamadas.neospaxy.top:8080/get.php?username=2071731269309618&password=53fe1f9c7510&type=m3u_plus";
+                listUrl = "http://dejatedemamadas.neospaxy.top:8080/get.php?username=2071731269309618&password=53fe1f9c7510&type=m3u_plus&output=m3u8";
                 listTitle = "🥉 Dejate de Mamadas (9.876 Canales)";
             } else if ("iptv_superxlatino".equals(catId)) {
-                listUrl = "http://superxlatino.com:8880/get.php?username=IptvLobito&password=wfvsRxSPThXr&type=m3u_plus";
+                listUrl = "http://superxlatino.com:8880/get.php?username=IptvLobito&password=wfvsRxSPThXr&type=m3u_plus&output=m3u8";
                 listTitle = "⚽ SuperX Latino & Conmebol (2.209 Canales)";
             } else if ("iptv_birdkick".equals(catId)) {
                 listUrl = "http://birdkick.xyz:83/get.php?username=Cathyscare53&password=0791425368&type=m3u_plus&output=mpegts";
@@ -2000,9 +2006,12 @@ public class MainActivity extends Activity {
                     .build();
 
             // 4. Conexión HTTP con Headers
+            boolean isXtreamPanel = urlToPlay.contains("31.43.191.125") || urlToPlay.contains("neospaxy.top")
+                    || urlToPlay.contains("superxlatino.com") || urlToPlay.contains("birdkick.xyz")
+                    || urlToPlay.contains("7liveshosting.store") || urlToPlay.contains("/live/");
             androidx.media3.datasource.DefaultHttpDataSource.Factory http = new androidx.media3.datasource.DefaultHttpDataSource.Factory()
-                    .setUserAgent(
-                            "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/112.0.0.0 Mobile Safari/537.36")
+                    .setUserAgent(isXtreamPanel ? "IPTVSmartersPro"
+                            : "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/112.0.0.0 Mobile Safari/537.36")
                     .setConnectTimeoutMs(15000)
                     .setReadTimeoutMs(20000)
                     .setAllowCrossProtocolRedirects(true);
@@ -2076,18 +2085,24 @@ public class MainActivity extends Activity {
                             mainHandler.removeCallbacks(liveTvBufferingWatchdogRunnable);
                         }
                         liveTvBufferingWatchdogRunnable = () -> {
-                            if (liveTvPlayer != null && liveTvPlayer.getPlaybackState() == Player.STATE_BUFFERING
-                                    && !triedBackup && ch.backupUrl != null && !ch.backupUrl.isEmpty()
-                                    && !ch.backupUrl.equals(urlToPlay)) {
-                                triedBackup = true;
-                                if (liveTvStatus != null) {
-                                    liveTvStatus.setVisibility(android.view.View.VISIBLE);
-                                    liveTvStatus.setText("⚠️ Señal inestable. Cambiando a señal de respaldo...");
+                            if (liveTvPlayer != null && liveTvPlayer.getPlaybackState() == Player.STATE_BUFFERING) {
+                                if (!triedBackup && ch.backupUrl != null && !ch.backupUrl.isEmpty()
+                                        && !ch.backupUrl.equals(urlToPlay)) {
+                                    triedBackup = true;
+                                    if (liveTvStatus != null) {
+                                        liveTvStatus.setVisibility(android.view.View.VISIBLE);
+                                        liveTvStatus.setText("⚠️ Señal inestable. Cambiando a señal de respaldo...");
+                                    }
+                                    startLivePlayerInternal(ch, ch.backupUrl);
+                                } else {
+                                    if (liveTvStatus != null) {
+                                        liveTvStatus.setVisibility(android.view.View.VISIBLE);
+                                        liveTvStatus.setText("⚠️ Señal lenta o congelada. Probá otro canal si no retoma.");
+                                    }
                                 }
-                                startLivePlayerInternal(ch, ch.backupUrl);
                             }
                         };
-                        mainHandler.postDelayed(liveTvBufferingWatchdogRunnable, 8000);
+                        mainHandler.postDelayed(liveTvBufferingWatchdogRunnable, 10000);
                     }
                 }
 
@@ -2933,6 +2948,7 @@ public class MainActivity extends Activity {
     }
 
     private void showM3uList(String name, String sourceUrl, boolean allowPlay) {
+        releaseLiveTvPlayer();
         lastM3uName = name;
         lastM3uUrl = sourceUrl;
         lastM3uPlayable = true;
@@ -2950,7 +2966,7 @@ public class MainActivity extends Activity {
                 java.net.HttpURLConnection c = (java.net.HttpURLConnection) endpoint.openConnection();
                 c.setConnectTimeout(9000);
                 c.setReadTimeout(15000);
-                c.setRequestProperty("User-Agent", "VideoPropia-TV/0.3");
+                c.setRequestProperty("User-Agent", sourceUrl.contains("get.php") ? "IPTVSmartersPro" : "VideoPropia-TV/0.3");
                 c.setInstanceFollowRedirects(true);
                 try (java.io.BufferedReader r = new java.io.BufferedReader(
                         new java.io.InputStreamReader(c.getInputStream(), "UTF-8"))) {
@@ -7986,7 +8002,7 @@ public class MainActivity extends Activity {
             try {
                 org.json.JSONObject vip1 = new org.json.JSONObject();
                 vip1.put("name", "🏆 Deportes VIP & DAZN LaLiga (13.800 Ch)");
-                vip1.put("url", "http://31.43.191.125:8080/get.php?username=vip5011768122994&password=95f89d016cbe&type=m3u_plus");
+                vip1.put("url", "http://31.43.191.125:8080/get.php?username=vip5011768122994&password=95f89d016cbe&type=m3u_plus&output=m3u8");
                 arr.put(vip1);
 
                 org.json.JSONObject esp1 = new org.json.JSONObject();
@@ -11479,6 +11495,7 @@ public class MainActivity extends Activity {
             return;
         }
 
+        releaseLiveTvPlayer();
         if (origin != null && (origin.startsWith("TV") || origin.contains("Deportes")
                 || origin.contains("Live") || origin.contains("Señales TV"))) {
             playbackReturnPage = "live_tv";
@@ -11868,20 +11885,35 @@ public class MainActivity extends Activity {
         } else {
             body.addView(status);
         }
+        boolean isLiveStream = "live_tv".equals(playbackReturnPage) || "live_tv_fullscreen".equals(playbackReturnPage)
+                || (origin != null && (origin.startsWith("TV") || origin.contains("Deportes") || origin.contains("Live") || origin.contains("Señales TV")));
+
         DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
+                .forceDisableMediaCodecAsynchronousQueueing()
                 .setEnableDecoderFallback(true)
                 .setAllowedVideoJoiningTimeMs(5000);
 
-        DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(
-                        30000, // minBufferMs: 30 segundos (evita trabas cada 10-15s)
-                        120000, // maxBufferMs: 2 minutos de anticipación
-                        1000, // bufferForPlaybackMs: arranque rápido en 1s
-                        2500 // bufferForPlaybackAfterRebufferMs: 2.5s tras rebuffer
-                )
-                .setPrioritizeTimeOverSizeThresholds(true)
-                .setBackBuffer(20000, true) // conserva 20s de búfer previo
-                .build();
+        DefaultLoadControl loadControl = isLiveStream
+                ? new DefaultLoadControl.Builder()
+                        .setBufferDurationsMs(
+                                8000, // minBufferMs: 8s para TV en vivo (evita saturar RAM en Google TV)
+                                25000, // maxBufferMs: 25s max en vivo
+                                1200, // bufferForPlaybackMs
+                                2500 // bufferForPlaybackAfterRebufferMs
+                        )
+                        .setPrioritizeTimeOverSizeThresholds(true)
+                        .setBackBuffer(0, false)
+                        .build()
+                : new DefaultLoadControl.Builder()
+                        .setBufferDurationsMs(
+                                30000, // minBufferMs: 30 segundos (evita trabas cada 10-15s)
+                                120000, // maxBufferMs: 2 minutos de anticipación
+                                1000, // bufferForPlaybackMs: arranque rápido en 1s
+                                2500 // bufferForPlaybackAfterRebufferMs: 2.5s tras rebuffer
+                        )
+                        .setPrioritizeTimeOverSizeThresholds(true)
+                        .setBackBuffer(20000, true) // conserva 20s de búfer previo
+                        .build();
 
         AudioAttributes audioAttrs = new AudioAttributes.Builder()
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
@@ -11892,8 +11924,6 @@ public class MainActivity extends Activity {
         builder.setLoadControl(loadControl);
         builder.setAudioAttributes(audioAttrs, true);
 
-        boolean isLiveStream = "live_tv".equals(playbackReturnPage) || "live_tv_fullscreen".equals(playbackReturnPage)
-                || (origin != null && (origin.startsWith("TV") || origin.contains("Deportes") || origin.contains("Live") || origin.contains("Señales TV")));
         if (isLiveStream) {
             view.setUseController(false);
         } else {
@@ -11901,7 +11931,11 @@ public class MainActivity extends Activity {
         }
 
         java.util.Map<String, String> safeHeaders = new java.util.HashMap<>();
-        String userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+        boolean isXtreamUrl = url != null && (url.contains("31.43.191.125") || url.contains("neospaxy.top")
+                || url.contains("superxlatino.com") || url.contains("birdkick.xyz")
+                || url.contains("7liveshosting.store") || url.contains("/live/"));
+        String userAgent = isXtreamUrl ? "IPTVSmartersPro"
+                : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
         if (headers != null) {
             for (java.util.Map.Entry<String, String> entry : headers.entrySet()) {
                 if ("user-agent".equalsIgnoreCase(entry.getKey())) {
@@ -11953,7 +11987,7 @@ public class MainActivity extends Activity {
         TrackSelectionParameters trackParams = externalPlayer.getTrackSelectionParameters()
                 .buildUpon()
                 .setMaxVideoSize(1920, 1080)
-                .setForceHighestSupportedBitrate(true)
+                .setForceHighestSupportedBitrate(!isLiveStream)
                 .build();
         externalPlayer.setTrackSelectionParameters(trackParams);
         externalPlayer.setPlaybackParameters(new PlaybackParameters(1.0f, 1.0f));
@@ -12228,7 +12262,16 @@ public class MainActivity extends Activity {
                         " code=" + error.getErrorCodeName() + " http=" + httpCode, error);
             }
         });
-        externalPlayer.setMediaItem(MediaItem.fromUri(url));
+        MediaItem mediaItem = isLiveStream
+                ? new MediaItem.Builder()
+                        .setUri(url)
+                        .setLiveConfiguration(new MediaItem.LiveConfiguration.Builder()
+                                .setMaxPlaybackSpeed(1.0f)
+                                .setMinPlaybackSpeed(1.0f)
+                                .build())
+                        .build()
+                : MediaItem.fromUri(url);
+        externalPlayer.setMediaItem(mediaItem);
         startMediaSession();
         externalPlayer.prepare();
         externalPlayer.play();

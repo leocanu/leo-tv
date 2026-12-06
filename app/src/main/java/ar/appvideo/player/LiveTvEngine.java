@@ -146,8 +146,8 @@ public final class LiveTvEngine {
                     "HD 1080p", "TN Central · Noticias en Vivo", "Desde el Llano / La Rosca"));
 
             list.add(new LiveChannel("ar_c5n", "C5N (Noticias 24/7)", "argentina",
-                    "http://45.134.141.161:2200/ARG/C5N/index.m3u8",
-                    "http://138.59.227.20:8000/play/a05v/index.m3u8",
+                    "http://dejatedemamadas.neospaxy.top:8080/live/2071731269309618/53fe1f9c7510/9989.m3u8",
+                    "http://dejatedemamadas.neospaxy.top:8080/2071731269309618/53fe1f9c7510/9989",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/C5N_logo_2019.svg/500px-C5N_logo_2019.svg.png",
                     "HD 1080p", "Minuto Uno con Gustavo Sylvestre", "Sobredosis de TV"));
 
@@ -157,8 +157,8 @@ public final class LiveTvEngine {
                     "HD 1080p", "Las Noticias de las 26 · En directo", "Resumen Internacional 24H"));
 
             list.add(new LiveChannel("ar_a24", "A24 Noticias", "argentina",
-                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/4722",
-                    "http://138.59.227.20:8000/play/a05u/index.m3u8",
+                    "http://superxlatino.com:8880/live/IptvLobito/wfvsRxSPThXr/490446.m3u8",
+                    "http://superxlatino.com:8880/live/IptvLobito/wfvsRxSPThXr/490464.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/A24_logo_2021.svg/500px-A24_logo_2021.svg.png",
                     "HD 1080p", "El Noticiero de A24 · En Vivo", "Debate Abierto"));
 
@@ -213,25 +213,25 @@ public final class LiveTvEngine {
                     "SD 540p", "Tradición y Música Argentina", "Folklore y Paisajes"));
         } else if ("deportes".equals(catId)) {
             list.add(new LiveChannel("dep_daznlaliga", "DAZN LaLiga HD (España)", "deportes",
-                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/243",
-                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/243",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/243.m3u8",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/244.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/DAZN_logo.svg/500px-DAZN_logo.svg.png",
                     "HD 1080p", "LaLiga EA Sports · En Vivo", "Partidos y Transmisiones Exclusivas"));
 
             list.add(new LiveChannel("dep_mlaliga", "Movistar+ LaLiga HD", "deportes",
-                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/252",
-                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/252",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/252.m3u8",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/253.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Movistar_Plus%2B_2021.svg/500px-Movistar_Plus%2B_2021.svg.png",
                     "HD 1080p", "LaLiga Santander & El Partidazo", "Estudio Estadio y Previa"));
 
             list.add(new LiveChannel("dep_daznf1", "DAZN F1 HD (Fórmula 1)", "deportes",
-                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/56469",
-                    "http://elmatematicoeseljotodejc.neospaxy.top:8080/7741782596139/10b6962e94db/56469",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/56469.m3u8",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/97147.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/F1.svg/500px-F1.svg.png",
                     "HD 1080p", "Fórmula 1 · GP y Entrenamientos", "Carreras en Directo y Rueda de Prensa"));
 
             list.add(new LiveChannel("dep_copadelrey", "Movistar+ Copa del Rey", "deportes",
-                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/130169", "",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/130169.m3u8", "",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Movistar_Plus%2B_2021.svg/500px-Movistar_Plus%2B_2021.svg.png",
                     "HD 1080p", "Copa del Rey & Eliminatorias", "Fútbol Español en Vivo"));
 
@@ -330,35 +330,35 @@ public final class LiveTvEngine {
                     "FHD 1080p", "Eventos Especiales y Boxeo/UFC", "Cartelera Estelar"));
         } else if ("iptv_dazn_laliga".equals(catId)) {
             list.add(new LiveChannel("vip_dazn1", "ES: (HD) DAZN LaLiga", "iptv_dazn_laliga",
-                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/243",
-                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/244",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/243.m3u8",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/244.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/DAZN_logo.svg/500px-DAZN_logo.svg.png",
                     "HD 1080p", "LaLiga EA Sports · Señal VIP", "Partidos en Directo de España"));
 
             list.add(new LiveChannel("vip_dazn2", "ES: DAZN LaLiga 2", "iptv_dazn_laliga",
-                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/128942", "",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/128942.m3u8", "",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/DAZN_logo.svg/500px-DAZN_logo.svg.png",
                     "HD 1080p", "LaLiga EA Sports · Canal 2", "Partidos en simultáneo"));
 
             list.add(new LiveChannel("vip_mlaliga", "ES: (HD) Movistar+ LaLiga", "iptv_dazn_laliga",
-                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/252",
-                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/253",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/252.m3u8",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/253.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Movistar_Plus%2B_2021.svg/500px-Movistar_Plus%2B_2021.svg.png",
                     "HD 1080p", "El Partidazo & LaLiga Santander", "Transmisión Central"));
 
             list.add(new LiveChannel("vip_daznf1", "ES: (HD) DAZN F1", "iptv_dazn_laliga",
-                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/56469",
-                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/97147",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/56469.m3u8",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/97147.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/F1.svg/500px-F1.svg.png",
                     "HD 1080p", "Fórmula 1 Oficial · Carreras y Clasificación", "Motor y Paddock"));
 
             list.add(new LiveChannel("vip_copadelrey", "ES: Movistar+ Copa del Rey", "iptv_dazn_laliga",
-                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/130169", "",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/130169.m3u8", "",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Movistar_Plus%2B_2021.svg/500px-Movistar_Plus%2B_2021.svg.png",
                     "HD 1080p", "Copa del Rey de España", "Fútbol Español"));
 
             list.add(new LiveChannel("vip_bar", "ES: (FHD) M+ LaLiga TV BAR", "iptv_dazn_laliga",
-                    "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/283", "",
+                    "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/283.m3u8", "",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Movistar_Plus%2B_2021.svg/500px-Movistar_Plus%2B_2021.svg.png",
                     "FHD 1080p", "Hostelería & Partidos Bar", "Fútbol Español"));
         } else if ("iptv_elmatematico".equals(catId)) {
@@ -436,8 +436,8 @@ public final class LiveTvEngine {
                     "HD 1080p", "TN Central · Noticias en Vivo", "Desde el Llano / La Rosca"));
 
             list.add(new LiveChannel("not_c5n", "C5N (Noticias 24/7)", "noticias",
-                    "http://45.134.141.161:2200/ARG/C5N/index.m3u8",
-                    "http://138.59.227.20:8000/play/a05v/index.m3u8",
+                    "http://dejatedemamadas.neospaxy.top:8080/live/2071731269309618/53fe1f9c7510/9989.m3u8",
+                    "http://dejatedemamadas.neospaxy.top:8080/2071731269309618/53fe1f9c7510/9989",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/C5N_logo_2019.svg/500px-C5N_logo_2019.svg.png",
                     "HD 1080p", "Minuto Uno con Gustavo Sylvestre", "Sobredosis de TV"));
 
@@ -447,7 +447,8 @@ public final class LiveTvEngine {
                     "HD 1080p", "La Mañana de Canal 26", "Guerra y Geopolítica Global"));
 
             list.add(new LiveChannel("not_a24", "A24 Noticias", "noticias",
-                    "http://138.59.227.20:8000/play/a05u/index.m3u8", "",
+                    "http://superxlatino.com:8880/live/IptvLobito/wfvsRxSPThXr/490446.m3u8",
+                    "http://superxlatino.com:8880/live/IptvLobito/wfvsRxSPThXr/490464.m3u8",
                     "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/A24_logo_2021.svg/500px-A24_logo_2021.svg.png",
                     "HD 1080p", "El Noticiero de A24", "Debate Abierto"));
 
@@ -821,7 +822,7 @@ public final class LiveTvEngine {
             return "http://dejatedemamadas.neospaxy.top:8080/2071731269309618/53fe1f9c7510/10083";
         }
         if (combined.contains("dazn") || combined.contains("laliga") || combined.contains("movistar")) {
-            return "http://31.43.191.125:8080/vip5011768122994/95f89d016cbe/243";
+            return "http://31.43.191.125:8080/live/vip5011768122994/95f89d016cbe/243.m3u8";
         }
         if (combined.contains("espn 2")) {
             return "http://dejatedemamadas.neospaxy.top:8080/2071731269309618/53fe1f9c7510/10009";
