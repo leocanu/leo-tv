@@ -7752,6 +7752,410 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void showHistoryPage() {
+        if (catalogBrowser != null) {
+            catalogBrowser.dispose();
+            catalogBrowser = null;
+        }
+        page = "history";
+        activeTab = "history";
+
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.HORIZONTAL);
+        root.setBackgroundColor(Color.rgb(14, 18, 26));
+
+        LinearLayout side = buildSidebar("history");
+        root.addView(side, new LinearLayout.LayoutParams(dp(88), -1));
+
+        LinearLayout main = new LinearLayout(this);
+        main.setOrientation(LinearLayout.VERTICAL);
+        main.setPadding(dp(24), dp(16), dp(24), dp(16));
+        root.addView(main, new LinearLayout.LayoutParams(0, -1, 1));
+
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView header = text("📜  Histórico de Capítulos Vistos", 26, Color.WHITE);
+        header.setTypeface(null, Typeface.BOLD);
+        topBar.addView(header, new LinearLayout.LayoutParams(0, -2, 1));
+
+        final java.util.List<PlaybackEngine.SeriesHistoryGroup> groups = PlaybackEngine.getDetailedHistoryGroups(this);
+        TextView countBadge = text(groups.size() + " títulos en tu histórico", 14, Color.rgb(74, 222, 128));
+        topBar.addView(countBadge);
+
+        if (!groups.isEmpty()) {
+            Button clearBtn = new Button(this);
+            clearBtn.setText("Vaciar histórico");
+            clearBtn.setTextColor(Color.LTGRAY);
+            clearBtn.setTextSize(13);
+            clearBtn.setAllCaps(false);
+            GradientDrawable cBg = new GradientDrawable();
+            cBg.setColor(Color.rgb(24, 34, 48));
+            cBg.setCornerRadius(10);
+            clearBtn.setBackground(cBg);
+            clearBtn.setOnClickListener(v -> {
+                PlaybackEngine.clearDetailedHistory(this);
+                showHistoryPage();
+            });
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, dp(40));
+            clp.setMargins(dp(16), 0, 0, 0);
+            topBar.addView(clearBtn, clp);
+        }
+
+        main.addView(topBar, new LinearLayout.LayoutParams(-1, -2));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(true);
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(0, dp(14), 0, dp(24));
+
+        if (groups.isEmpty()) {
+            LinearLayout emptyBox = new LinearLayout(this);
+            emptyBox.setOrientation(LinearLayout.VERTICAL);
+            emptyBox.setGravity(Gravity.CENTER);
+            emptyBox.setPadding(dp(30), dp(60), dp(30), dp(60));
+
+            TextView icon = text("📜", 48, Color.GRAY);
+            icon.setGravity(Gravity.CENTER);
+            emptyBox.addView(icon);
+
+            TextView msg = text("Tu Histórico detallado está vacío", 18, Color.WHITE);
+            msg.setGravity(Gravity.CENTER);
+            msg.setTypeface(null, Typeface.BOLD);
+            msg.setPadding(0, dp(14), 0, dp(6));
+            emptyBox.addView(msg);
+
+            TextView sub = text(
+                    "Acá vas a ver una ficha por cada serie, anime o película con el detalle de todos los capítulos que viste, en qué servidor y cuándo.",
+                    14, Color.rgb(168, 178, 195));
+            sub.setGravity(Gravity.CENTER);
+            emptyBox.addView(sub);
+
+            content.addView(emptyBox);
+        } else {
+            for (PlaybackEngine.SeriesHistoryGroup g : groups) {
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.HORIZONTAL);
+                card.setGravity(Gravity.CENTER_VERTICAL);
+                card.setPadding(dp(14), dp(12), dp(16), dp(12));
+                card.setFocusable(true);
+                card.setClickable(true);
+
+                GradientDrawable cardBg = new GradientDrawable();
+                cardBg.setColor(Color.rgb(22, 27, 38));
+                cardBg.setCornerRadius(dp(12));
+                cardBg.setStroke(dp(1), Color.rgb(42, 58, 86));
+                card.setBackground(cardBg);
+
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+                clp.setMargins(0, 0, 0, dp(10));
+                card.setLayoutParams(clp);
+
+                android.widget.FrameLayout thumbWrap = new android.widget.FrameLayout(this);
+                GradientDrawable twBg = new GradientDrawable();
+                twBg.setColor(Color.rgb(14, 18, 26));
+                twBg.setCornerRadius(dp(8));
+                thumbWrap.setBackground(twBg);
+                thumbWrap.setClipToOutline(true);
+                ImageView thumb = new ImageView(this);
+                thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                thumbWrap.addView(thumb, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                if (g.poster != null && !g.poster.isEmpty()) {
+                    CatalogBrowser.loadPoster(this, thumb, g.poster);
+                } else {
+                    TextView ph = text("📜", 22, Color.GRAY);
+                    ph.setGravity(Gravity.CENTER);
+                    thumbWrap.addView(ph, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                }
+                card.addView(thumbWrap, new LinearLayout.LayoutParams(dp(64), dp(92)));
+
+                LinearLayout info = new LinearLayout(this);
+                info.setOrientation(LinearLayout.VERTICAL);
+                info.setPadding(dp(16), 0, dp(12), 0);
+
+                String titleText = g.baseTitle + (g.year > 0 ? " (" + g.year + ")" : "");
+                TextView tView = text(titleText, 17, Color.WHITE);
+                tView.setTypeface(null, Typeface.BOLD);
+                tView.setSingleLine(true);
+                tView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                info.addView(tView);
+
+                LinearLayout metaRow = new LinearLayout(this);
+                metaRow.setOrientation(LinearLayout.HORIZONTAL);
+                metaRow.setGravity(Gravity.CENTER_VERTICAL);
+                metaRow.setPadding(0, dp(6), 0, dp(4));
+
+                TextView srvBadge = text("🌐 Servidor: " + g.lastProvider, 12, Color.rgb(12, 16, 24));
+                srvBadge.setTypeface(null, Typeface.BOLD);
+                srvBadge.setPadding(dp(10), dp(3), dp(10), dp(3));
+                GradientDrawable sbBg = new GradientDrawable();
+                sbBg.setColor(Color.rgb(245, 197, 66));
+                sbBg.setCornerRadius(dp(6));
+                srvBadge.setBackground(sbBg);
+                metaRow.addView(srvBadge);
+
+                String timeStr = PlaybackEngine.formatPlayedAt(g.lastWatchedAt);
+                metaRow.addView(text("   📅 Último: " + timeStr, 12, Color.rgb(175, 190, 215)));
+                info.addView(metaRow);
+
+                PlaybackEngine.HistoryEpisodeRecord latest = g.episodes.get(0);
+                String summary;
+                if (latest.season > 0 && latest.episode > 0) {
+                    summary = "📺 " + g.episodes.size() + (g.episodes.size() == 1 ? " capítulo visto" : " capítulos vistos")
+                            + "  ·  Último: T" + latest.season + " E" + latest.episode;
+                } else {
+                    summary = "🎬 Película  ·  " + (latest.completed ? "✓ Vista completa" : "En progreso");
+                }
+                info.addView(text(summary, 13, Color.rgb(74, 222, 128)));
+
+                card.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+
+                TextView openPill = text("Ver detalle →", 12, Color.WHITE);
+                openPill.setTypeface(null, Typeface.BOLD);
+                openPill.setPadding(dp(12), dp(8), dp(12), dp(8));
+                GradientDrawable ppBg = new GradientDrawable();
+                ppBg.setColor(Color.rgb(34, 82, 160));
+                ppBg.setCornerRadius(dp(8));
+                openPill.setBackground(ppBg);
+                card.addView(openPill);
+
+                card.setOnFocusChangeListener((v, f) -> {
+                    GradientDrawable bgd = new GradientDrawable();
+                    bgd.setColor(f ? Color.rgb(34, 44, 68) : Color.rgb(22, 27, 38));
+                    bgd.setCornerRadius(dp(12));
+                    bgd.setStroke(dp(f ? 2 : 1), f ? Color.WHITE : Color.rgb(42, 58, 86));
+                    card.setBackground(bgd);
+                });
+
+                card.setOnClickListener(v -> showSeriesHistoryDetail(g));
+                content.addView(card);
+            }
+        }
+
+        scroll.addView(content);
+        main.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+        side.post(() -> {
+            if (side.getChildCount() > 8)
+                side.getChildAt(8).requestFocus();
+        });
+    }
+
+    private PlaybackEngine.SeriesHistoryGroup lastHistoryDetailGroup = null;
+
+    private void showSeriesHistoryDetail(PlaybackEngine.SeriesHistoryGroup g) {
+        if (g == null) {
+            showHistoryPage();
+            return;
+        }
+        lastHistoryDetailGroup = g;
+        page = "history_detail";
+
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.HORIZONTAL);
+        root.setBackgroundColor(Color.rgb(14, 18, 26));
+
+        LinearLayout side = buildSidebar("history");
+        root.addView(side, new LinearLayout.LayoutParams(dp(88), -1));
+
+        LinearLayout main = new LinearLayout(this);
+        main.setOrientation(LinearLayout.VERTICAL);
+        main.setPadding(dp(24), dp(16), dp(24), dp(16));
+        root.addView(main, new LinearLayout.LayoutParams(0, -1, 1));
+
+        // Cabecera de la ficha histórica
+        LinearLayout topCard = new LinearLayout(this);
+        topCard.setOrientation(LinearLayout.HORIZONTAL);
+        topCard.setGravity(Gravity.CENTER_VERTICAL);
+        topCard.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable tcBg = new GradientDrawable();
+        tcBg.setColor(Color.rgb(20, 26, 38));
+        tcBg.setCornerRadius(dp(12));
+        tcBg.setStroke(dp(1), Color.rgb(50, 66, 98));
+        topCard.setBackground(tcBg);
+
+        android.widget.FrameLayout thumbWrap = new android.widget.FrameLayout(this);
+        GradientDrawable twBg = new GradientDrawable();
+        twBg.setColor(Color.rgb(14, 18, 26));
+        twBg.setCornerRadius(dp(8));
+        thumbWrap.setBackground(twBg);
+        thumbWrap.setClipToOutline(true);
+        ImageView thumb = new ImageView(this);
+        thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        thumbWrap.addView(thumb, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        if (g.poster != null && !g.poster.isEmpty()) {
+            CatalogBrowser.loadPoster(this, thumb, g.poster);
+        }
+        topCard.addView(thumbWrap, new LinearLayout.LayoutParams(dp(70), dp(100)));
+
+        LinearLayout hInfo = new LinearLayout(this);
+        hInfo.setOrientation(LinearLayout.VERTICAL);
+        hInfo.setPadding(dp(16), 0, dp(12), 0);
+        TextView hTitle = text("📜  " + g.baseTitle + (g.year > 0 ? " (" + g.year + ")" : ""), 22, Color.WHITE);
+        hTitle.setTypeface(null, Typeface.BOLD);
+        hInfo.addView(hTitle);
+        hInfo.addView(text("🌐 Servidor principal: " + g.lastProvider + "  ·  " + g.episodes.size()
+                + (g.episodes.size() == 1 ? " registro visto" : " capítulos vistos"), 13, Color.rgb(245, 197, 66)));
+
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setPadding(0, dp(8), 0, 0);
+
+        Button backBtn = new Button(this);
+        backBtn.setText("← Volver al Histórico");
+        backBtn.setTextColor(Color.WHITE);
+        backBtn.setTextSize(12);
+        backBtn.setAllCaps(false);
+        backBtn.setFocusable(true);
+        GradientDrawable bb = new GradientDrawable();
+        bb.setColor(Color.rgb(38, 48, 70));
+        bb.setCornerRadius(dp(8));
+        backBtn.setBackground(bb);
+        backBtn.setOnClickListener(v -> showHistoryPage());
+        btnRow.addView(backBtn, new LinearLayout.LayoutParams(-2, dp(36)));
+
+        Button openDetailBtn = new Button(this);
+        openDetailBtn.setText("🎬 Abrir Ficha Completa");
+        openDetailBtn.setTextColor(Color.WHITE);
+        openDetailBtn.setTextSize(12);
+        openDetailBtn.setAllCaps(false);
+        openDetailBtn.setFocusable(true);
+        GradientDrawable ob = new GradientDrawable();
+        ob.setColor(Color.rgb(34, 82, 160));
+        ob.setCornerRadius(dp(8));
+        openDetailBtn.setBackground(ob);
+        openDetailBtn.setOnClickListener(v -> {
+            try {
+                org.json.JSONObject jo = new org.json.JSONObject();
+                jo.put("title", g.baseTitle);
+                jo.put("original_title", g.originalTitle);
+                jo.put("kind", g.kind);
+                jo.put("tmdb_id", g.tmdb);
+                jo.put("year", g.year);
+                jo.put("poster", g.poster);
+                openEntryDetail(new CatalogData.Entry(jo, g.lastProvider));
+            } catch (Exception ignored) {}
+        });
+        LinearLayout.LayoutParams oblp = new LinearLayout.LayoutParams(-2, dp(36));
+        oblp.setMargins(dp(10), 0, 0, 0);
+        btnRow.addView(openDetailBtn, oblp);
+
+        hInfo.addView(btnRow);
+        topCard.addView(hInfo, new LinearLayout.LayoutParams(0, -2, 1));
+        main.addView(topCard, new LinearLayout.LayoutParams(-1, -2));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(true);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(0, dp(14), 0, dp(24));
+
+        for (PlaybackEngine.HistoryEpisodeRecord rec : g.episodes) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(14), dp(10), dp(16), dp(10));
+            row.setFocusable(true);
+            row.setClickable(true);
+
+            GradientDrawable rBg = new GradientDrawable();
+            rBg.setColor(Color.rgb(22, 27, 38));
+            rBg.setCornerRadius(dp(10));
+            rBg.setStroke(dp(1), Color.rgb(42, 50, 72));
+            row.setBackground(rBg);
+
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+            rlp.setMargins(0, 0, 0, dp(8));
+            row.setLayoutParams(rlp);
+
+            String epBadgeTxt = (rec.season > 0 && rec.episode > 0)
+                    ? ("T" + rec.season + " · E" + rec.episode)
+                    : "PELÍCULA";
+            TextView epBadge = text(epBadgeTxt, 13, Color.rgb(12, 16, 24));
+            epBadge.setTypeface(null, Typeface.BOLD);
+            epBadge.setGravity(Gravity.CENTER);
+            epBadge.setPadding(dp(10), dp(6), dp(10), dp(6));
+            GradientDrawable eb = new GradientDrawable();
+            eb.setColor(rec.completed ? Color.rgb(74, 222, 128) : Color.rgb(96, 165, 250));
+            eb.setCornerRadius(dp(8));
+            epBadge.setBackground(eb);
+            row.addView(epBadge, new LinearLayout.LayoutParams(dp(92), -2));
+
+            LinearLayout rInfo = new LinearLayout(this);
+            rInfo.setOrientation(LinearLayout.VERTICAL);
+            rInfo.setPadding(dp(14), 0, dp(10), 0);
+
+            TextView rTitle = text(rec.episodeTitle, 15, Color.WHITE);
+            rTitle.setTypeface(null, Typeface.BOLD);
+            rTitle.setSingleLine(true);
+            rTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            rInfo.addView(rTitle);
+
+            String statusStr = rec.completed ? "✓ Visto completo"
+                    : (rec.positionMs > 0 && rec.durationMs > 0
+                            ? ("⏱ " + PlaybackEngine.formatTime(rec.positionMs) + " / " + PlaybackEngine.formatTime(rec.durationMs))
+                            : "▶ Reproducido");
+            String timeStr = PlaybackEngine.formatPlayedAt(rec.watchedAt);
+            String detailLine = "🌐 Servidor: " + rec.provider + "   ·   " + statusStr
+                    + (timeStr.isEmpty() ? "" : "   ·   " + timeStr);
+            rInfo.addView(text(detailLine, 12, Color.rgb(175, 192, 220)));
+
+            row.addView(rInfo, new LinearLayout.LayoutParams(0, -2, 1));
+
+            TextView playTxt = text("▶  Ver de nuevo", 12, Color.rgb(245, 197, 66));
+            playTxt.setTypeface(null, Typeface.BOLD);
+            row.addView(playTxt);
+
+            row.setOnFocusChangeListener((v, f) -> {
+                GradientDrawable bgd = new GradientDrawable();
+                bgd.setColor(f ? Color.rgb(34, 44, 68) : Color.rgb(22, 27, 38));
+                bgd.setCornerRadius(dp(10));
+                bgd.setStroke(dp(f ? 2 : 1), f ? Color.WHITE : Color.rgb(42, 50, 72));
+                row.setBackground(bgd);
+            });
+
+            row.setOnClickListener(v -> {
+                try {
+                    org.json.JSONObject jo = new org.json.JSONObject();
+                    jo.put("title", rec.baseTitle);
+                    jo.put("original_title", rec.originalTitle);
+                    jo.put("kind", rec.kind);
+                    jo.put("tmdb_id", rec.tmdb);
+                    jo.put("year", rec.year);
+                    jo.put("poster", rec.poster);
+                    jo.put("page_url", rec.pageUrl);
+                    CatalogData.Entry entry = new CatalogData.Entry(jo, rec.provider);
+                    if (rec.season > 0 && rec.episode > 0) {
+                        currentPlayingEntry = entry;
+                        currentPlayingSeason = rec.season;
+                        currentPlayingEpisode = rec.episode;
+                        VideoProvider targetVp = VideoProviders.find(rec.provider);
+                        if (targetVp == null) targetVp = VideoProviders.find("CineHax");
+                        if (targetVp != null) {
+                            playProviderTitle(targetVp, entry, rec.season, rec.episode, rec.episodeTitle);
+                        } else {
+                            openEntryDetail(entry);
+                        }
+                    } else {
+                        openEntryDetail(entry);
+                    }
+                } catch (Exception ex) {
+                    Toast.makeText(this, "No se pudo reproducir: " + ex.getMessage(), Toast.LENGTH_SHORT).show();
+                }
+            });
+
+            list.addView(row);
+        }
+
+        scroll.addView(list);
+        main.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+        backBtn.post(backBtn::requestFocus);
+    }
+
     private void showDownloadsPage() {
         if (catalogBrowser != null) {
             catalogBrowser.dispose();
@@ -8572,6 +8976,8 @@ public class MainActivity extends Activity {
         addSideIcon(side, "🔖", "watch_later".equals(currentSection), "Ver más tarde", this::showWatchLaterPage);
         addSideIcon(side, "🕒", "recent_plays".equals(currentSection), "Reproducidos recientemente",
                 this::showRecentPlayedPage);
+        addSideIcon(side, "📜", "history".equals(currentSection), "Histórico detallado",
+                this::showHistoryPage);
         addSideIcon(side, "📥", "downloads".equals(currentSection), "Mis Descargas", this::showDownloadsPage);
         if (!ParentalControlEngine.isParentalLocked(this)) {
             addSideIcon(side, "🔞", "adults".equals(currentSection), "Zona Adultos (+18)", () -> {
@@ -11800,6 +12206,10 @@ public class MainActivity extends Activity {
             playbackReturnPage = "watch_later";
         } else if ("recent_plays".equals(page)) {
             playbackReturnPage = "recent_plays";
+        } else if ("history".equals(page)) {
+            playbackReturnPage = "history";
+        } else if ("history_detail".equals(page)) {
+            playbackReturnPage = "history_detail";
         } else if (catalogBrowser != null || (channel != null && !channel.isEmpty())) {
             playbackReturnPage = "channel";
         } else if (!"live_tv".equals(playbackReturnPage)) {
@@ -12369,6 +12779,26 @@ public class MainActivity extends Activity {
                         mainHandler.removeCallbacks(bufferingWatchdogRunnable);
                         bufferingWatchdogRunnable = null;
                     }
+                    if (!isLiveStream && currentPlayingTitle != null && !currentPlayingTitle.isEmpty()) {
+                        long durMs = externalPlayer != null ? Math.max(0, externalPlayer.getDuration()) : 0;
+                        String hBase = currentPlayingEntry != null && currentPlayingEntry.title != null
+                                ? currentPlayingEntry.title
+                                : currentPlayingTitle.replaceAll("\\s*·\\s*T\\d+\\s*E\\d+.*$", "").trim();
+                        String hOrig = currentPlayingEntry != null && currentPlayingEntry.originalTitle != null
+                                ? currentPlayingEntry.originalTitle : "";
+                        String hPoster = currentPlayingEntry != null && currentPlayingEntry.poster != null
+                                ? currentPlayingEntry.poster : "";
+                        String hKind = currentPlayingEntry != null && currentPlayingEntry.kind != null
+                                ? currentPlayingEntry.kind : (currentPlayingSeason > 0 ? "serie" : "movie");
+                        long hTmdb = currentPlayingEntry != null ? currentPlayingEntry.tmdb : 0;
+                        int hYear = currentPlayingEntry != null ? currentPlayingEntry.year : 0;
+                        String hPageUrl = currentPlayingEntry != null && currentPlayingEntry.pageUrl != null
+                                ? currentPlayingEntry.pageUrl : "";
+                        PlaybackEngine.recordDetailedHistory(
+                                MainActivity.this, currentPlayingTitle, hBase, hOrig, hPoster,
+                                currentPlayingOrigin, hKind, currentPlayingSeason, currentPlayingEpisode,
+                                hTmdb, hYear, hPageUrl, currentPlayingUrl, durMs, durMs, true);
+                    }
                     showStatus("Video finalizado.");
                     if (status != null)
                         status.setVisibility(android.view.View.VISIBLE);
@@ -12590,6 +13020,11 @@ public class MainActivity extends Activity {
         PlaybackEngine.recordRecentPlay(
                 this, title, rpBase, rpOrig, rpPoster, origin, rpKind,
                 currentPlayingSeason, currentPlayingEpisode, rpTmdb, rpYear, rpPageUrl, url);
+        if (!isLiveStream) {
+            PlaybackEngine.recordDetailedHistory(
+                    this, title, rpBase, rpOrig, rpPoster, origin, rpKind,
+                    currentPlayingSeason, currentPlayingEpisode, rpTmdb, rpYear, rpPageUrl, url, 0, 0, false);
+        }
 
         view.requestFocusFromTouch();
         fullscreenButton = item("Pantalla completa", body, () -> setFullscreen(true));
@@ -13315,6 +13750,12 @@ public class MainActivity extends Activity {
             } else if ("recent_plays".equals(playbackReturnPage)) {
                 playbackReturnPage = "home";
                 showRecentPlayedPage();
+            } else if ("history".equals(playbackReturnPage)) {
+                playbackReturnPage = "home";
+                showHistoryPage();
+            } else if ("history_detail".equals(playbackReturnPage)) {
+                playbackReturnPage = "home";
+                showSeriesHistoryDetail(lastHistoryDetailGroup);
             } else if ("downloads".equals(playbackReturnPage)) {
                 playbackReturnPage = "home";
                 showDownloadsPage();
@@ -13332,7 +13773,9 @@ public class MainActivity extends Activity {
             returnToHomeFromCategoryGrid();
         } else if ("live_tv".equals(page)) {
             home();
-        } else if ("downloads".equals(page) || "recent_plays".equals(page) || "favorites".equals(page) || "watch_later".equals(page)) {
+        } else if ("history_detail".equals(page)) {
+            showHistoryPage();
+        } else if ("downloads".equals(page) || "recent_plays".equals(page) || "history".equals(page) || "favorites".equals(page) || "watch_later".equals(page)) {
             home();
         } else if ("lunified_search".equals(page)) {
             home();

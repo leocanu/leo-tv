@@ -28,6 +28,7 @@ public final class PlaybackEngine {
     private static final String KEY_ITEMS = "continue_watching_items";
     private static final String KEY_WATCHED_SET = "watched_episodes_set";
     private static final String KEY_RECENT_PLAYS = "recent_plays_history_v1";
+    private static final String KEY_DETAILED_HISTORY = "detailed_watch_history_v1";
     private static final long MIN_RESUME_TIME_MS = 10000; // Al menos 10 segundos para reanudar
 
     public static class PlaybackProgress {
@@ -355,6 +356,188 @@ public final class PlaybackEngine {
         if (ctx == null) return;
         ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
                 .edit().putString(KEY_RECENT_PLAYS, "[]").apply();
+    }
+
+    /** Registro individual de un capítulo o película en el Histórico detallado */
+    public static class HistoryEpisodeRecord {
+        public final String seriesKey;
+        public final String baseTitle;
+        public final String originalTitle;
+        public final String episodeTitle;
+        public final String poster;
+        public final String provider;
+        public final String kind;
+        public final int season;
+        public final int episode;
+        public final long tmdb;
+        public final int year;
+        public final String pageUrl;
+        public final String streamUrl;
+        public final long positionMs;
+        public final long durationMs;
+        public final boolean completed;
+        public final long watchedAt;
+
+        public HistoryEpisodeRecord(String seriesKey, String baseTitle, String originalTitle, String episodeTitle,
+                                    String poster, String provider, String kind, int season, int episode,
+                                    long tmdb, int year, String pageUrl, String streamUrl,
+                                    long positionMs, long durationMs, boolean completed, long watchedAt) {
+            this.seriesKey = seriesKey != null ? seriesKey : "";
+            this.baseTitle = baseTitle != null ? baseTitle : "";
+            this.originalTitle = originalTitle != null ? originalTitle : "";
+            this.episodeTitle = episodeTitle != null ? episodeTitle : "";
+            this.poster = poster != null ? poster : "";
+            this.provider = (provider != null && !provider.trim().isEmpty()) ? provider.trim() : "CineHax";
+            this.kind = (kind != null && !kind.trim().isEmpty()) ? kind.trim() : "movie";
+            this.season = season;
+            this.episode = episode;
+            this.tmdb = tmdb;
+            this.year = year;
+            this.pageUrl = pageUrl != null ? pageUrl : "";
+            this.streamUrl = streamUrl != null ? streamUrl : "";
+            this.positionMs = positionMs;
+            this.durationMs = durationMs;
+            this.completed = completed;
+            this.watchedAt = watchedAt;
+        }
+    }
+
+    /** Ficha agrupada por serie/película para el Histórico */
+    public static class SeriesHistoryGroup {
+        public final String seriesKey;
+        public final String baseTitle;
+        public final String originalTitle;
+        public final String poster;
+        public final String kind;
+        public final long tmdb;
+        public final int year;
+        public final String lastProvider;
+        public final long lastWatchedAt;
+        public final List<HistoryEpisodeRecord> episodes = new ArrayList<>();
+
+        public SeriesHistoryGroup(HistoryEpisodeRecord first) {
+            this.seriesKey = first.seriesKey;
+            this.baseTitle = first.baseTitle;
+            this.originalTitle = first.originalTitle;
+            this.poster = first.poster;
+            this.kind = first.kind;
+            this.tmdb = first.tmdb;
+            this.year = first.year;
+            this.lastProvider = first.provider;
+            this.lastWatchedAt = first.watchedAt;
+        }
+    }
+
+    /** Guarda o actualiza un registro en el Histórico detallado (capítulo por capítulo) */
+    public static void recordDetailedHistory(Context ctx, String title, String baseTitle, String originalTitle,
+                                             String poster, String provider, String kind, int season, int episode,
+                                             long tmdb, int year, String pageUrl, String streamUrl,
+                                             long positionMs, long durationMs, boolean completed) {
+        if (ctx == null || title == null || title.trim().isEmpty()) return;
+        SharedPreferences sp = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        try {
+            String cleanBase = (baseTitle != null && !baseTitle.trim().isEmpty())
+                    ? baseTitle.trim()
+                    : title.replaceAll("\\s*·\\s*T\\d+\\s*E\\d+.*$", "").trim();
+            String sKey = (tmdb > 0 ? ("tmdb_" + tmdb) : cleanBase.toLowerCase(Locale.ROOT).trim());
+            String cleanProv = (provider != null && !provider.trim().isEmpty()) ? provider.trim() : "CineHax";
+            String epKey = (sKey + "|s" + season + "e" + episode).toLowerCase(Locale.ROOT);
+
+            JSONArray arr = new JSONArray(sp.getString(KEY_DETAILED_HISTORY, "[]"));
+            JSONArray updated = new JSONArray();
+
+            long prevPos = positionMs;
+            long prevDur = durationMs;
+            boolean prevDone = completed;
+
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                String k = (o.optString("seriesKey", "") + "|s" + o.optInt("season", 0) + "e" + o.optInt("episode", 0)).toLowerCase(Locale.ROOT);
+                if (k.equals(epKey)) {
+                    if (prevPos <= 0) prevPos = o.optLong("positionMs", 0);
+                    if (prevDur <= 0) prevDur = o.optLong("durationMs", 0);
+                    prevDone = prevDone || o.optBoolean("completed", false);
+                } else if (updated.length() < 499) {
+                    updated.put(o);
+                }
+            }
+
+            JSONObject obj = new JSONObject();
+            obj.put("seriesKey", sKey);
+            obj.put("baseTitle", cleanBase);
+            obj.put("originalTitle", originalTitle != null ? originalTitle : "");
+            obj.put("episodeTitle", title.trim());
+            obj.put("poster", poster != null ? poster : "");
+            obj.put("provider", cleanProv);
+            obj.put("kind", kind != null ? kind : "movie");
+            obj.put("season", season);
+            obj.put("episode", episode);
+            obj.put("tmdb", tmdb);
+            obj.put("year", year);
+            obj.put("pageUrl", pageUrl != null ? pageUrl : "");
+            obj.put("streamUrl", streamUrl != null ? streamUrl : "");
+            obj.put("positionMs", prevPos);
+            obj.put("durationMs", prevDur);
+            obj.put("completed", prevDone);
+            obj.put("watchedAt", System.currentTimeMillis());
+
+            JSONArray finalArr = new JSONArray();
+            finalArr.put(obj);
+            for (int i = 0; i < updated.length(); i++) {
+                finalArr.put(updated.get(i));
+            }
+            sp.edit().putString(KEY_DETAILED_HISTORY, finalArr.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    /** Devuelve las fichas agrupadas por serie/película con el detalle de todos sus capítulos vistos */
+    public static List<SeriesHistoryGroup> getDetailedHistoryGroups(Context ctx) {
+        List<SeriesHistoryGroup> groups = new ArrayList<>();
+        if (ctx == null) return groups;
+        SharedPreferences sp = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        try {
+            JSONArray arr = new JSONArray(sp.getString(KEY_DETAILED_HISTORY, "[]"));
+            java.util.LinkedHashMap<String, SeriesHistoryGroup> map = new java.util.LinkedHashMap<>();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                HistoryEpisodeRecord rec = new HistoryEpisodeRecord(
+                        o.optString("seriesKey"),
+                        o.optString("baseTitle"),
+                        o.optString("originalTitle"),
+                        o.optString("episodeTitle"),
+                        o.optString("poster"),
+                        o.optString("provider"),
+                        o.optString("kind"),
+                        o.optInt("season", 0),
+                        o.optInt("episode", 0),
+                        o.optLong("tmdb", 0),
+                        o.optInt("year", 0),
+                        o.optString("pageUrl"),
+                        o.optString("streamUrl"),
+                        o.optLong("positionMs", 0),
+                        o.optLong("durationMs", 0),
+                        o.optBoolean("completed", false),
+                        o.optLong("watchedAt", 0)
+                );
+                SeriesHistoryGroup g = map.get(rec.seriesKey);
+                if (g == null) {
+                    g = new SeriesHistoryGroup(rec);
+                    map.put(rec.seriesKey, g);
+                }
+                g.episodes.add(rec);
+            }
+            groups.addAll(map.values());
+        } catch (Exception ignored) {}
+        return groups;
+    }
+
+    /** Limpia todo el histórico detallado */
+    public static void clearDetailedHistory(Context ctx) {
+        if (ctx == null) return;
+        ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                .edit().putString(KEY_DETAILED_HISTORY, "[]").apply();
     }
 
     /** Formatea la fecha/hora de reproducción de forma legible */
