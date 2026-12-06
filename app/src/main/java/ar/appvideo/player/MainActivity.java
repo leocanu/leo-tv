@@ -567,7 +567,8 @@ public class MainActivity extends Activity {
 
     private static String normalizeForMatch(String s) {
         if (s == null) return "";
-        String norm = java.text.Normalizer.normalize(s.toLowerCase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD);
+        String pre = s.replace("½", " 1 2 ").replace("1/2", " 1 2 ");
+        String norm = java.text.Normalizer.normalize(pre.toLowerCase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD);
         norm = norm.replaceAll("\\p{M}", "");
         norm = norm.replaceAll("[^a-z0-9\\s]", " ");
         return norm.replaceAll("\\s+", " ").trim();
@@ -11156,21 +11157,46 @@ public class MainActivity extends Activity {
                     }
                 }
                 if (link == null) {
-                    boolean isAnime = entry.title != null && (
-                        entry.title.toLowerCase().contains("dragon ball") ||
-                        entry.title.toLowerCase().contains("naruto") ||
-                        entry.title.toLowerCase().contains("one piece") ||
-                        entry.title.toLowerCase().contains("bleach") ||
-                        entry.title.toLowerCase().contains("anime") ||
-                        "anime".equalsIgnoreCase(entry.kind)
-                    );
+                    String lowerTitleForAnime = entry.title == null ? "" : entry.title.toLowerCase(java.util.Locale.ROOT);
+                    String origTitleForAnime = entry.originalTitle == null ? "" : entry.originalTitle;
+                    boolean hasJapaneseOrig = origTitleForAnime.matches(".*[\\u3040-\\u30FF\\u4E00-\\u9FFF].*");
+                    boolean isAnime = "anime".equalsIgnoreCase(entry.kind) || hasJapaneseOrig
+                        || lowerTitleForAnime.contains("ranma")
+                        || lowerTitleForAnime.contains("dragon ball")
+                        || lowerTitleForAnime.contains("naruto")
+                        || lowerTitleForAnime.contains("one piece")
+                        || lowerTitleForAnime.contains("bleach")
+                        || lowerTitleForAnime.contains("saint seiya")
+                        || lowerTitleForAnime.contains("caballeros")
+                        || lowerTitleForAnime.contains("inuyasha")
+                        || lowerTitleForAnime.contains("sailor moon")
+                        || lowerTitleForAnime.contains("evangelion")
+                        || lowerTitleForAnime.contains("kimetsu")
+                        || lowerTitleForAnime.contains("demon slayer")
+                        || lowerTitleForAnime.contains("jujutsu")
+                        || lowerTitleForAnime.contains("shingeki")
+                        || lowerTitleForAnime.contains("attack on titan")
+                        || lowerTitleForAnime.contains("death note")
+                        || lowerTitleForAnime.contains("fullmetal")
+                        || lowerTitleForAnime.contains("hunter x hunter")
+                        || lowerTitleForAnime.contains("dandadan")
+                        || lowerTitleForAnime.contains("solo leveling")
+                        || lowerTitleForAnime.contains("pokemon")
+                        || lowerTitleForAnime.contains("digimon")
+                        || lowerTitleForAnime.contains("anime");
                     String[] fallbackProviders = isAnime
-                            ? new String[] { "LatAnime", "TioAnime", "JKAnime", "CineHax", "SoloLatino", "Seriesflix", "Cuevana" }
+                            ? new String[] { "LatAnime", "TioAnime", "JKAnime", "AnimeAV1", "CineHax", "SoloLatino", "Seriesflix", "Cuevana" }
                             : new String[] { "CineHax", "SoloLatino", "CineCalidad", "Seriesflix", "Cuevana", "Pelispedia", "Pelisplus", "Moflix", "GoodStream", "LatAnime", "TioAnime", "SeriesMetro", "FlixLatam", "HenaoJara" };
                     String cleanTitle = entry.title == null ? "" : entry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim();
                     String altTitle = entry.originalTitle == null ? "" : entry.originalTitle.trim();
                     java.util.List<String> queryList = new java.util.ArrayList<>();
                     if (!cleanTitle.isEmpty()) queryList.add(cleanTitle);
+                    if (cleanTitle.contains("½") || cleanTitle.toLowerCase(java.util.Locale.ROOT).contains("1/2")) {
+                        String spaced = cleanTitle.replace("½", " 1/2").replaceAll("(?i)([a-z])1/2", "$1 1/2").replaceAll("\\s+", " ").trim();
+                        if (!spaced.isEmpty() && !queryList.contains(spaced)) queryList.add(spaced);
+                        String baseNoFrac = cleanTitle.replace("½", "").replace("1/2", "").replaceAll("\\s+", " ").trim();
+                        if (!baseNoFrac.isEmpty() && !queryList.contains(baseNoFrac)) queryList.add(baseNoFrac);
+                    }
                     if (!altTitle.isEmpty() && !queryList.contains(altTitle)) queryList.add(altTitle);
                     if (cleanTitle.toLowerCase().contains("cuento de la criada") && !queryList.contains("The Handmaid's Tale")) {
                         queryList.add("The Handmaid's Tale");

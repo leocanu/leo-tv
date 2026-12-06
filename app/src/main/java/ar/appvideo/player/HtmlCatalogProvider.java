@@ -368,6 +368,9 @@ public final class HtmlCatalogProvider implements VideoProvider {
         String address=entry.pageUrl;
         if(!entry.directPlayback()){
             address=null;for(EpisodeRef ep:season(entry,season))if(ep.number==episode){address=ep.url;break;}
+            if(address==null&&anime&&season>1){
+                for(EpisodeRef ep:season(entry,1))if(ep.number==episode){address=ep.url;break;}
+            }
             if(address==null)throw new IOException("No se encontro el enlace del episodio.");
         }
         try{return MediaPageResolver.resolve(address,base+"/");}
@@ -389,8 +392,8 @@ public final class HtmlCatalogProvider implements VideoProvider {
                 }
             }catch(Exception ignored){}
         }
-        for(Element srv:doc.select("[data-server]")){
-            String ds=srv.attr("data-server").trim();
+        for(Element srv:doc.select("[data-server], [data-player]")){
+            String ds=srv.hasAttr("data-player")?srv.attr("data-player").trim():srv.attr("data-server").trim();
             if(ds.isEmpty())continue;
             if(ds.startsWith("//"))ds="https:"+ds;
             if(ds.startsWith("http://")||ds.startsWith("https://")){

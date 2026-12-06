@@ -11,7 +11,7 @@ import org.jsoup.nodes.*;
 final class MediaPageResolver {
     private static final String[] HOSTS={"fastream.to","fastream.net","goodstream.one","hlswish.com","streamwish.com",
         "streamwish.to","strwish.com","voe.sx","filemoon.sx","filemoon.to","streamtape.com","streamtape.to",
-        "streamtape.net","streamtape.cc","streamtape.xyz","uqload.com","uqload.net","uqload.bz","uqload.io","uqload.to",
+        "streamtape.net","streamtape.cc","streamtape.xyz","uqload.com","uqload.net","uqload.bz","uqload.io","uqload.to","uqload.ws",
         "mixdrop.co","mixdrop.ag","mixdrop.to","mxdrop.to","mixdrop.bz","mp4upload.com",
         "yourupload.com","ok.ru","v.tioanime.com","megacloud.tv","rabbitstream.net","streamruby.com",
         "vidplay.site","vidplay.online","playnixes.com","player.zilla-networks.com","cubeembed.rpmvid.com",
