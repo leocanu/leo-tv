@@ -350,6 +350,52 @@ public final class ZappCatalogEngine {
                 .trim();
     }
 
+    public static List<CatalogData.Entry> searchTmdbById(String rawId) {
+        List<CatalogData.Entry> results = new ArrayList<>();
+        if (rawId == null) return results;
+        String clean = rawId.trim().replaceAll("^(?i)(tmdb:|id:)\\s*", "").trim();
+        if (!clean.matches("\\d{2,9}")) return results;
+        String apiKey = RatingEngine.getTmdbKey();
+        for (String type : new String[] { "tv", "movie" }) {
+            try {
+                String url = "https://api.themoviedb.org/3/" + type + "/" + clean
+                        + "?api_key=" + apiKey + "&language=es-MX";
+                JSONObject r = new JSONObject(HttpSupport.text(url, "https://www.themoviedb.org/"));
+                long tmdbId = r.optLong("id", 0);
+                if (tmdbId <= 0) continue;
+                boolean isTv = "tv".equals(type);
+                String title = isTv ? r.optString("name", "") : r.optString("title", "");
+                String origTitle = isTv ? r.optString("original_name", "") : r.optString("original_title", "");
+                if (title.isEmpty()) title = origTitle;
+                if (title.isEmpty()) continue;
+                String dateStr = isTv ? r.optString("first_air_date", "") : r.optString("release_date", "");
+                int year = 0;
+                if (dateStr.length() >= 4) {
+                    try { year = Integer.parseInt(dateStr.substring(0, 4)); } catch (Exception ignored) {}
+                }
+                String posterPath = r.optString("poster_path", "");
+                String backdropPath = r.optString("backdrop_path", "");
+                String poster = (!posterPath.isEmpty() && !"null".equals(posterPath))
+                        ? ("https://image.tmdb.org/t/p/w342" + posterPath) : "";
+                String backdrop = (!backdropPath.isEmpty() && !"null".equals(backdropPath))
+                        ? ("https://image.tmdb.org/t/p/w780" + backdropPath) : poster;
+                JSONObject item = new JSONObject();
+                item.put("tmdb_id", tmdbId);
+                item.put("catalog_item_id", tmdbId);
+                item.put("title", title);
+                item.put("original_title", origTitle);
+                item.put("kind", isTv ? "serie" : "movie");
+                item.put("year", year);
+                item.put("vote_average", r.optDouble("vote_average", 0.0));
+                item.put("poster", poster);
+                item.put("backdrop", backdrop);
+                item.put("overview", r.optString("overview", "").trim());
+                results.add(new CatalogData.Entry(item, "Catálogo Global TV"));
+            } catch (Exception ignored) {}
+        }
+        return results;
+    }
+
     public static List<CatalogData.Entry> searchTmdbMultiSpanish(String query) {
         List<CatalogData.Entry> results = new ArrayList<>();
         if (query == null || query.trim().isEmpty())
@@ -977,13 +1023,32 @@ public final class ZappCatalogEngine {
                 || isLatinIntent || isMusicIntent || isHorrorIntent || isActionIntent
                 || isComedyIntent || isSciFiIntent;
 
+        // 2.4. Búsqueda directa por ID numérico de TMDB (ej. 57706 o tmdb:57706)
+        boolean isTmdbIdQuery = q.matches("(?i)^(?:tmdb:|id:)?\\s*\\d{2,9}$");
+        String effectiveQ = q;
+        String effectiveAlt = alt;
+        if (isTmdbIdQuery) {
+            List<CatalogData.Entry> byId = searchTmdbById(q);
+            if (!byId.isEmpty()) {
+                synchronized (out) {
+                    out.byProvider.put("🎯 Búsqueda directa por ID (TMDB)", byId);
+                }
+                CatalogData.Entry top = byId.get(0);
+                if (top.title != null && !top.title.trim().isEmpty()) {
+                    effectiveQ = top.title.trim();
+                }
+                if (effectiveAlt.isEmpty() && top.originalTitle != null && !top.originalTitle.trim().isEmpty()) {
+                    effectiveAlt = top.originalTitle.trim();
+                }
+            }
+        }
+
         // 2.5. Consulta rápida a TMDB en español para obtener coincidencias exactas y
         // título original (ej. Traicionada -> Sadakatsiz)
-        final List<CatalogData.Entry> tmdbExact = isBroadIntent ? Collections.<CatalogData.Entry>emptyList()
-                : searchTmdbMultiSpanish(q);
-        String effectiveAlt = alt;
+        final List<CatalogData.Entry> tmdbExact = (isBroadIntent || isTmdbIdQuery) ? Collections.<CatalogData.Entry>emptyList()
+                : searchTmdbMultiSpanish(effectiveQ);
         if (!tmdbExact.isEmpty()) {
-            List<CatalogData.Entry> filteredTmdb = filterAndRankByRelevance(tmdbExact, q, alt);
+            List<CatalogData.Entry> filteredTmdb = filterAndRankByRelevance(tmdbExact, effectiveQ, effectiveAlt);
             if (!filteredTmdb.isEmpty()) {
                 synchronized (out) {
                     out.byProvider.put("⭐ Coincidencias Exactas (TMDB Español)", filteredTmdb);
