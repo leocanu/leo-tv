@@ -4868,6 +4868,18 @@ public class MainActivity extends Activity {
         } else if ("search".equals(page)) {
             returnSearchScrollY = pageScroll != null ? pageScroll.getScrollY() : 0;
             returnSearchClickedTitle = item.title != null ? item.title : "";
+            returnHomeCarouselId = "";
+            returnHomeHorizontalScrollX = 0;
+            if (sourceView != null && sourceView.getParent() instanceof LinearLayout) {
+                LinearLayout rail = (LinearLayout) sourceView.getParent();
+                Object rTag = rail.getTag();
+                if (rTag instanceof String && ((String) rTag).startsWith("rail_")) {
+                    returnHomeCarouselId = ((String) rTag).substring(5);
+                }
+                if (rail.getParent() instanceof android.widget.HorizontalScrollView) {
+                    returnHomeHorizontalScrollX = ((android.widget.HorizontalScrollView) rail.getParent()).getScrollX();
+                }
+            }
         } else if ("home".equals(page) && pageScroll != null) {
             returnScrollY = pageScroll.getScrollY();
             returnCarouselId = "";
@@ -5159,6 +5171,30 @@ public class MainActivity extends Activity {
 
         root.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
+        // Barra de filtros por género activables / desactivables en todas las expansiones de catálogo
+        final String[] activeGenreKey = new String[] { "" };
+        final String[][] genreDefs = new String[][] {
+                { "", "Todas", "", "" },
+                { "drama", "🎭 Drama", "18", "drama|tragedia|familia|turc|amor|destino" },
+                { "comedy", "😂 Comedia", "35", "comedia|risa|humor|divert|romant" },
+                { "action", "💥 Acción", "28", "accion|acción|guerra|mision|venganza|aventura|pelea|policia" },
+                { "thriller", "🔍 Suspenso", "53", "suspenso|misterio|crimen|thriller|secret|asesin|policial" },
+                { "romance", "❤️ Romance", "10749", "romance|amor|pasion|pasión|corazon|corazón|boda" },
+                { "horror", "👻 Terror", "27", "terror|miedo|horror|fantasma|diablo|maldicion" },
+                { "scifi", "🚀 Sci-Fi", "878", "ciencia|futuro|espacio|alien|robot|galaxia" },
+                { "anim", "🧸 Animación", "16", "animac|anime|infantil|dragon|ranma|disney|pixar" }
+        };
+        android.widget.HorizontalScrollView gScroll = new android.widget.HorizontalScrollView(this);
+        gScroll.setHorizontalScrollBarEnabled(false);
+        gScroll.setBackgroundColor(Color.rgb(16, 20, 30));
+        gScroll.setPadding(dp(20), dp(6), dp(20), dp(8));
+        LinearLayout gRow = new LinearLayout(this);
+        gRow.setOrientation(LinearLayout.HORIZONTAL);
+        gRow.setGravity(Gravity.CENTER_VERTICAL);
+        gScroll.addView(gRow);
+        root.addView(gScroll, new LinearLayout.LayoutParams(-1, -2));
+        final java.util.List<Button> genreBtns = new java.util.ArrayList<>();
+
         // Scrollview con la cuadrícula de 6 columnas
         final ScrollView gridScroll = new ScrollView(this);
         gridScroll.setVerticalScrollBarEnabled(true);
@@ -5217,11 +5253,13 @@ public class MainActivity extends Activity {
         final boolean[] isLoading = new boolean[] { false };
         final boolean[] hasMore = new boolean[] { true };
         final VideoProvider prov = VideoProviders.find(providerName);
+        final boolean isConcertsGrid = "YouTube+".equals(providerName)
+                || (categoryTitle != null && categoryTitle.contains("Conciertos"));
 
         final Runnable loadNextPage = new Runnable() {
             @Override
             public void run() {
-                if (isLoading[0] || !hasMore[0] || prov == null)
+                if (isLoading[0] || !hasMore[0] || (prov == null && !isConcertsGrid))
                     return;
                 isLoading[0] = true;
                 final int pageToLoad = currentPage[0];
@@ -5269,12 +5307,25 @@ public class MainActivity extends Activity {
                             boolean isLatin = (categoryTitle != null && categoryTitle.contains("Latin"))
                                     || (kind != null && (kind.contains("mx") || kind.contains("latin")));
 
+                            boolean is2026Grid = categoryTitle != null
+                                    && (categoryTitle.contains("2026") || categoryTitle.contains("Estrenos"));
                             if (res != null && !res.entries.isEmpty()) {
                                 for (CatalogData.Entry e : res.entries) {
                                     if (isTitleFlaggedIncorrect(e.title))
                                         continue;
                                     if (isTurkish && isNonTurkishTitle(e.title))
                                         continue;
+                                    if (is2026Grid && e.year > 0 && e.year < 2025)
+                                        continue;
+                                    if (!activeGenreKey[0].isEmpty()) {
+                                        String ov = (e.title + " " + (e.overview != null ? e.overview : "")).toLowerCase();
+                                        String kw = "";
+                                        for (String[] gd : genreDefs) {
+                                            if (gd[0].equals(activeGenreKey[0])) { kw = gd[3]; break; }
+                                        }
+                                        if (!kw.isEmpty() && !ov.matches(".*(" + kw + ").*"))
+                                            continue;
+                                    }
                                     newItems.add(new PosterItem(
                                             e.title,
                                             e.year > 0 ? e.year : 2026,
@@ -5289,7 +5340,7 @@ public class MainActivity extends Activity {
 
                             // Si se agotaron los items del proveedor o para enriquecer el catálogo,
                             // consultar TMDB Discovery
-                            if (newItems.size() < 12 || pageToLoad >= 2) {
+                            if (newItems.size() < 12 || pageToLoad >= 2 || is2026Grid || !activeGenreKey[0].isEmpty()) {
                                 try {
                                     String tmdbKey = RatingEngine.getTmdbKey();
                                     int tmdbPage = Math.max(1, pageToLoad);
@@ -5297,52 +5348,61 @@ public class MainActivity extends Activity {
                                     boolean tmdbIsSeries = "serie".equals(kind) || (categoryTitle != null
                                             && (categoryTitle.contains("Series") || categoryTitle.contains("Novelas")
                                                     || categoryTitle.contains("Dramas")));
+                                    String extraGenreParam = "";
+                                    if (!activeGenreKey[0].isEmpty()) {
+                                        for (String[] gd : genreDefs) {
+                                            if (gd[0].equals(activeGenreKey[0]) && !gd[2].isEmpty()) {
+                                                String gCode = gd[2];
+                                                if (tmdbIsSeries && "28".equals(gCode)) gCode = "10759";
+                                                if (tmdbIsSeries && "878".equals(gCode)) gCode = "10765";
+                                                extraGenreParam = "&with_genres=" + gCode;
+                                                break;
+                                            }
+                                        }
+                                    }
 
                                     if (isTurkish) {
                                         tmdbUrl = "https://api.themoviedb.org/3/discover/tv?api_key=" + tmdbKey
-                                                + "&with_origin_country=TR&language=es-MX&sort_by=popularity.desc&page="
-                                                + tmdbPage;
+                                                + "&with_origin_country=TR&language=es-MX&sort_by=popularity.desc"
+                                                + extraGenreParam + "&page=" + tmdbPage;
                                         tmdbIsSeries = true;
                                     } else if (isKorean) {
                                         tmdbUrl = "https://api.themoviedb.org/3/discover/"
                                                 + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey
-                                                + "&with_origin_country=KR&language=es-MX&sort_by=popularity.desc&page="
-                                                + tmdbPage;
+                                                + "&with_origin_country=KR&language=es-MX&sort_by=popularity.desc"
+                                                + extraGenreParam + "&page=" + tmdbPage;
                                     } else if (isLatin) {
                                         tmdbUrl = "https://api.themoviedb.org/3/discover/"
                                                 + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey
-                                                + "&with_origin_country=MX|CO|AR&language=es-MX&sort_by=popularity.desc&page="
-                                                + tmdbPage;
-                                    } else if (kind != null && kind.startsWith("genre:")) {
-                                        String gSlug = kind.substring(6).toLowerCase();
-                                        int gId = 0;
-                                        if (gSlug.contains("accion"))
-                                            gId = 28;
-                                        else if (gSlug.contains("terror"))
-                                            gId = 27;
-                                        else if (gSlug.contains("ciencia") || gSlug.contains("scifi"))
-                                            gId = 878;
-                                        else if (gSlug.contains("comedia"))
-                                            gId = 35;
-                                        else if (gSlug.contains("romance"))
-                                            gId = 10749;
-                                        else if (gSlug.contains("animacion") || gSlug.contains("anime"))
-                                            gId = 16;
-                                        else if (gSlug.contains("documental"))
-                                            gId = 99;
-                                        if (gId > 0) {
-                                            tmdbUrl = "https://api.themoviedb.org/3/discover/movie?api_key=" + tmdbKey
-                                                    + "&with_genres=" + gId
-                                                    + "&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
-                                        }
-                                    } else if (categoryTitle != null
-                                            && (categoryTitle.contains("2026") || categoryTitle.contains("Estrenos"))) {
+                                                + "&with_origin_country=MX|CO|AR&language=es-MX&sort_by=popularity.desc"
+                                                + extraGenreParam + "&page=" + tmdbPage;
+                                    } else if (is2026Grid) {
                                         tmdbUrl = "https://api.themoviedb.org/3/discover/"
                                                 + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey
                                                 + "&language=es-MX&sort_by=popularity.desc&"
-                                                + (tmdbIsSeries ? "first_air_date.gte=2024-01-01"
-                                                        : "primary_release_date.gte=2024-01-01")
-                                                + "&page=" + tmdbPage;
+                                                + (tmdbIsSeries ? "first_air_date.gte=2025-06-01"
+                                                        : "primary_release_date.gte=2025-06-01")
+                                                + extraGenreParam + "&page=" + tmdbPage;
+                                    } else if (kind != null && kind.startsWith("genre:")) {
+                                        String gSlug = kind.substring(6).toLowerCase();
+                                        int gId = 0;
+                                        if (gSlug.contains("accion")) gId = 28;
+                                        else if (gSlug.contains("terror")) gId = 27;
+                                        else if (gSlug.contains("ciencia") || gSlug.contains("scifi")) gId = 878;
+                                        else if (gSlug.contains("comedia")) gId = 35;
+                                        else if (gSlug.contains("romance")) gId = 10749;
+                                        else if (gSlug.contains("animacion") || gSlug.contains("anime")) gId = 16;
+                                        else if (gSlug.contains("documental")) gId = 99;
+                                        if (gId > 0) {
+                                            String gParam = !extraGenreParam.isEmpty() ? extraGenreParam : ("&with_genres=" + gId);
+                                            tmdbUrl = "https://api.themoviedb.org/3/discover/"
+                                                    + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey
+                                                    + gParam + "&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
+                                        }
+                                    } else if (!extraGenreParam.isEmpty()) {
+                                        tmdbUrl = "https://api.themoviedb.org/3/discover/"
+                                                + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey
+                                                + extraGenreParam + "&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
                                     }
 
                                     if (tmdbUrl != null) {
@@ -5481,6 +5541,57 @@ public class MainActivity extends Activity {
                 loadNextPage.run();
             }
         });
+
+        for (final String[] gd : genreDefs) {
+            final String gKey = gd[0];
+            final Button gb = new Button(this);
+            gb.setText(gd[1]);
+            gb.setTextSize(12);
+            gb.setAllCaps(false);
+            gb.setFocusable(true);
+            gb.setPadding(dp(12), dp(4), dp(12), dp(4));
+            boolean isSel = gKey.equals(activeGenreKey[0]);
+            gb.setTextColor(isSel ? Color.BLACK : Color.WHITE);
+            GradientDrawable gbd = new GradientDrawable();
+            gbd.setColor(isSel ? Color.rgb(245, 197, 66) : Color.rgb(32, 40, 58));
+            gbd.setCornerRadius(dp(14));
+            gb.setBackground(gbd);
+            LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-2, dp(34));
+            glp.setMargins(0, 0, dp(8), 0);
+            gb.setLayoutParams(glp);
+            gb.setTag(gKey);
+            genreBtns.add(gb);
+            gb.setOnFocusChangeListener((v, f) -> {
+                boolean sel = gKey.equals(activeGenreKey[0]);
+                GradientDrawable bgd = new GradientDrawable();
+                bgd.setColor(sel ? Color.rgb(245, 197, 66) : (f ? Color.rgb(55, 68, 96) : Color.rgb(32, 40, 58)));
+                bgd.setCornerRadius(dp(14));
+                if (f) bgd.setStroke(dp(2), Color.WHITE);
+                gb.setBackground(bgd);
+                gb.setTextColor(sel ? Color.BLACK : Color.WHITE);
+            });
+            gb.setOnClickListener(v -> {
+                activeGenreKey[0] = gKey.equals(activeGenreKey[0]) ? "" : gKey;
+                for (Button ob : genreBtns) {
+                    String ok = ob.getTag() instanceof String ? (String) ob.getTag() : "";
+                    boolean sel = ok.equals(activeGenreKey[0]);
+                    GradientDrawable obg = new GradientDrawable();
+                    obg.setColor(sel ? Color.rgb(245, 197, 66) : (ob.hasFocus() ? Color.rgb(55, 68, 96) : Color.rgb(32, 40, 58)));
+                    obg.setCornerRadius(dp(14));
+                    if (ob.hasFocus()) obg.setStroke(dp(2), Color.WHITE);
+                    ob.setBackground(obg);
+                    ob.setTextColor(sel ? Color.BLACK : Color.WHITE);
+                }
+                grid.removeAllViews();
+                currentPage[0] = 1;
+                totalLoaded[0] = 0;
+                hasMore[0] = true;
+                isLoading[0] = false;
+                gridScroll.scrollTo(0, 0);
+                loadNextPage.run();
+            });
+            gRow.addView(gb);
+        }
 
         gridScroll.getViewTreeObserver().addOnScrollChangedListener(() -> {
             if (isLoading[0] || !hasMore[0])
@@ -5921,7 +6032,7 @@ public class MainActivity extends Activity {
                             continue;
                         }
                     }
-                    if (is2026Rail && e.year > 0 && e.year < 2024) {
+                    if (is2026Rail && e.year > 0 && e.year < 2025) {
                         continue;
                     }
                     if ("latin".equals(carouselId)) {
@@ -5937,6 +6048,40 @@ public class MainActivity extends Activity {
                             providerName,
                             e.title,
                             e));
+                }
+                if (is2026Rail && live.size() < 12) {
+                    try {
+                        String tmdbKey = RatingEngine.getTmdbKey();
+                        boolean isSer26 = "series2026".equals(carouselId) || "serie".equals(kind);
+                        String discUrl = "https://api.themoviedb.org/3/discover/" + (isSer26 ? "tv" : "movie")
+                                + "?api_key=" + tmdbKey + "&language=es-MX&sort_by=popularity.desc&"
+                                + (isSer26 ? "first_air_date.gte=2025-06-01" : "primary_release_date.gte=2025-06-01")
+                                + "&page=" + Math.max(1, pageNum);
+                        org.json.JSONObject tj = new org.json.JSONObject(HttpSupport.text(discUrl, "https://www.themoviedb.org/"));
+                        org.json.JSONArray tarr = tj.optJSONArray("results");
+                        if (tarr != null) {
+                            for (int ti = 0; ti < tarr.length() && live.size() < 14; ti++) {
+                                org.json.JSONObject to = tarr.optJSONObject(ti);
+                                if (to == null) continue;
+                                String tTitle = to.optString("title", to.optString("name", ""));
+                                if (tTitle.isEmpty()) continue;
+                                String pp = to.optString("poster_path", "");
+                                String pUrl = pp.startsWith("/") ? "https://image.tmdb.org/t/p/w342" + pp : "";
+                                String ds = to.optString("release_date", to.optString("first_air_date", ""));
+                                int tYr = 2026;
+                                if (ds.length() >= 4) {
+                                    try { tYr = Integer.parseInt(ds.substring(0, 4)); } catch (Exception ignored) {}
+                                }
+                                boolean dup = false;
+                                for (PosterItem li : live) {
+                                    if (li.title != null && li.title.equalsIgnoreCase(tTitle)) { dup = true; break; }
+                                }
+                                if (!dup) {
+                                    live.add(new PosterItem(tTitle, tYr, isSer26, pUrl, providerName, tTitle, null));
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {}
                 }
                 if (is2026Rail && live.size() < 10) {
                     java.util.List<PosterItem> defaults = "series2026".equals(carouselId)
@@ -9964,7 +10109,8 @@ public class MainActivity extends Activity {
                 LinearLayout rail = addPosterRow(contentBody,
                         "⭐  Coincidencias Exactas (" + items.size() + ")", items, "CineHax", "serie", query,
                         "search_exact");
-                if (!firstFocused && rail.getChildCount() > 0) {
+                if (!firstFocused && rail.getChildCount() > 0
+                        && (returnSearchClickedTitle == null || returnSearchClickedTitle.isEmpty())) {
                     firstFocused = true;
                     rail.getChildAt(0).requestFocus();
                 }
@@ -9980,7 +10126,8 @@ public class MainActivity extends Activity {
                 LinearLayout rail = addPosterRow(contentBody,
                         "🇹🇷  Novelas y Series Turcas (" + items.size() + ")", items, "CineHax", "country:tr", "",
                         "search_turkish");
-                if (!firstFocused && rail.getChildCount() > 0) {
+                if (!firstFocused && rail.getChildCount() > 0
+                        && (returnSearchClickedTitle == null || returnSearchClickedTitle.isEmpty())) {
                     firstFocused = true;
                     rail.getChildAt(0).requestFocus();
                 }
@@ -9997,7 +10144,8 @@ public class MainActivity extends Activity {
                 LinearLayout rail = addPosterRow(contentBody,
                         "🇰🇷  K-Dramas y Series Coreanas (" + items.size() + ")", items, "CineHax", "country:kr",
                         "", "search_kdrama");
-                if (!firstFocused && rail.getChildCount() > 0) {
+                if (!firstFocused && rail.getChildCount() > 0
+                        && (returnSearchClickedTitle == null || returnSearchClickedTitle.isEmpty())) {
                     firstFocused = true;
                     rail.getChildAt(0).requestFocus();
                 }
@@ -10014,7 +10162,8 @@ public class MainActivity extends Activity {
                 LinearLayout rail = addPosterRow(contentBody,
                         "🇨🇴 🇲🇽 🇦🇷  Series y Novelas Latinas (" + items.size() + ")", items, "CineHax",
                         "country:co", "", "search_latino");
-                if (!firstFocused && rail.getChildCount() > 0) {
+                if (!firstFocused && rail.getChildCount() > 0
+                        && (returnSearchClickedTitle == null || returnSearchClickedTitle.isEmpty())) {
                     firstFocused = true;
                     rail.getChildAt(0).requestFocus();
                 }
@@ -10031,7 +10180,8 @@ public class MainActivity extends Activity {
                 LinearLayout rail = addPosterRow(contentBody,
                         "🌸  Anime y Animación Japonesa (" + items.size() + ")", items, "CineHax", "country:jp", "",
                         "search_anime");
-                if (!firstFocused && rail.getChildCount() > 0) {
+                if (!firstFocused && rail.getChildCount() > 0
+                        && (returnSearchClickedTitle == null || returnSearchClickedTitle.isEmpty())) {
                     firstFocused = true;
                     rail.getChildAt(0).requestFocus();
                 }
@@ -10047,7 +10197,8 @@ public class MainActivity extends Activity {
                 LinearLayout rail = addPosterRow(contentBody,
                         "📺  Series de TV encontradas (" + items.size() + ")", items, "CineHax", "serie", query,
                         "search_series");
-                if (!firstFocused && rail.getChildCount() > 0) {
+                if (!firstFocused && rail.getChildCount() > 0
+                        && (returnSearchClickedTitle == null || returnSearchClickedTitle.isEmpty())) {
                     firstFocused = true;
                     rail.getChildAt(0).requestFocus();
                 }
@@ -10062,7 +10213,8 @@ public class MainActivity extends Activity {
                 }
                 LinearLayout rail = addPosterRow(contentBody, "🎬  Películas encontradas (" + items.size() + ")",
                         items, "CineHax", "movie", query, "search_movies");
-                if (!firstFocused && rail.getChildCount() > 0) {
+                if (!firstFocused && rail.getChildCount() > 0
+                        && (returnSearchClickedTitle == null || returnSearchClickedTitle.isEmpty())) {
                     firstFocused = true;
                     rail.getChildAt(0).requestFocus();
                 }
@@ -10070,16 +10222,24 @@ public class MainActivity extends Activity {
 
             if (returnSearchClickedTitle != null && !returnSearchClickedTitle.isEmpty()) {
                 final int savedY = returnSearchScrollY;
+                final int savedX = returnHomeHorizontalScrollX;
+                final String savedCarousel = returnHomeCarouselId;
                 final String savedTag = "card:" + returnSearchClickedTitle;
-                contentBody.post(() -> {
+                contentBody.postDelayed(() -> {
                     if (pageScroll != null && savedY > 0) {
                         pageScroll.scrollTo(0, savedY);
+                    }
+                    if (savedCarousel != null && !savedCarousel.isEmpty() && savedX > 0) {
+                        android.view.View sc = contentBody.findViewWithTag("hscroll_" + savedCarousel);
+                        if (sc instanceof android.widget.HorizontalScrollView) {
+                            ((android.widget.HorizontalScrollView) sc).scrollTo(savedX, 0);
+                        }
                     }
                     android.view.View match = contentBody.findViewWithTag(savedTag);
                     if (match != null) {
                         match.requestFocus();
                     }
-                });
+                }, 60);
             }
         };
 
@@ -10120,6 +10280,29 @@ public class MainActivity extends Activity {
         contentBody.removeAllViews();
 
         LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams hrLp = new LinearLayout.LayoutParams(-1, -2);
+        hrLp.setMargins(0, 4, 0, 14);
+        contentBody.addView(headerRow, hrLp);
+
+        Button backTiles = tvAction("←  Categorías", "", () -> renderLunifiedTilesGrid(contentBody), 190, 62);
+        headerRow.addView(backTiles);
+
+        TextView heading = text("🔴  YouTube+ Hub · Búsquedas, Tráilers y Directos", 22, Color.WHITE);
+        heading.setTypeface(null, Typeface.BOLD);
+        heading.setPadding(14, 0, 0, 0);
+        headerRow.addView(heading);
+
+        android.widget.HorizontalScrollView pillScroll = new android.widget.HorizontalScrollView(this);
+        pillScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout pillRail = new LinearLayout(this);
+        pillRail.setOrientation(LinearLayout.HORIZONTAL);
+        pillRail.setPadding(dp(6), dp(4), dp(16), dp(12));
+
+        final LinearLayout ytListContainer = new LinearLayout(this);
+        ytListContainer.setOrientation(LinearLayout.VERTICAL);
+
         final TextView ytStatus = text("Cargando tráilers destacados de estrenos 2026...", 16, Color.LTGRAY);
         ytStatus.setPadding(dp(6), dp(6), dp(6), dp(12));
 
@@ -10781,8 +10964,10 @@ public class MainActivity extends Activity {
                         populateLiveRow(rLat, "CineHax", "country:mx", "", 1, 0, false,
                                 "🇲🇽 🇨🇴 🇦🇷  Series y Novelas Latinas", "latin");
                     } else if ("live_music".equals(cId)) {
-                        addPosterRow(body, "🎸  Conciertos en Vivo y Especiales Musicales",
+                        LinearLayout rConc = addPosterRow(body, "🎸  Conciertos en Vivo y Especiales Musicales",
                                 defaultLiveConcerts(), "YouTube+", "movie", "concierto", "live_music");
+                        populateLiveRow(rConc, "YouTube+", "movie", "concierto", 1, 0, false,
+                                "🎸  Conciertos en Vivo y Especiales Musicales", "live_music");
                     } else if ("asian_fantasy".equals(cId)) {
                         LinearLayout rAsi = addPosterRow(body, "🏯  Doramas Románticos y Fantasía Asiática",
                                 defaultAsianFantasy(prov), "CineHax", "country:kr", "", "asian_fantasy");
@@ -10928,8 +11113,10 @@ public class MainActivity extends Activity {
                 addPosterRow(body, "🌱  Cortometrajes y Cine Abierto 4K", defaultBlenderMovies(),
                         "Blender Open Movies", "movie", "", "blender");
 
-                addPosterRow(body, "🎸  Conciertos en Vivo y Especiales Musicales", defaultLiveConcerts(),
+                LinearLayout rConc = addPosterRow(body, "🎸  Conciertos en Vivo y Especiales Musicales", defaultLiveConcerts(),
                         "YouTube+", "movie", "concierto", "live_music");
+                populateLiveRow(rConc, "YouTube+", "movie", "concierto", 1, 0, false,
+                        "🎸  Conciertos en Vivo y Especiales Musicales", "live_music");
 
             } else if ("series".equals(activeTab)) {
                 // 1. Hero Slideshow rotativo exclusivo de Series
@@ -12075,7 +12262,7 @@ public class MainActivity extends Activity {
                     String[] fallbackProviders = isAnime
                             ? new String[] { "LatAnime", "TioAnime", "JKAnime", "AnimeAV1", "CineHax", "SoloLatino",
                                     "Seriesflix", "Cuevana" }
-                            : new String[] { "CineHax", "SoloLatino", "CineCalidad", "Seriesflix", "Cuevana",
+                            : new String[] { "CineHax", "SoloLatino", "CineCalidad", "Seriesflix", "CineHDPlus", "Cuevana",
                                     "Pelispedia", "Pelisplus", "Moflix", "GoodStream", "LatAnime", "TioAnime",
                                     "SeriesMetro", "FlixLatam", "HenaoJara" };
                     String cleanTitle = entry.title == null ? ""
