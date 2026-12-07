@@ -4372,6 +4372,9 @@ public class MainActivity extends Activity {
             btn.setBackground(bg);
             btn.setTextColor(Color.WHITE);
             btn.animate().scaleX(focused ? 1.12f : 1f).scaleY(focused ? 1.12f : 1f).setDuration(120).start();
+            if (focused) {
+                v.requestRectangleOnScreen(new android.graphics.Rect(0, -dp(16), v.getWidth(), v.getHeight() + dp(16)), false);
+            }
         });
         return btn;
     }
@@ -7602,10 +7605,7 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         main.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        side.post(() -> {
-            if (side.getChildCount() > 5)
-                side.getChildAt(5).requestFocus();
-        });
+        side.post(() -> focusSidebarItem(side, 5));
     }
 
     private void showWatchLaterPage() {
@@ -7698,10 +7698,7 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         main.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        side.post(() -> {
-            if (side.getChildCount() > 6)
-                side.getChildAt(6).requestFocus();
-        });
+        side.post(() -> focusSidebarItem(side, 6));
     }
 
     private void showRecentPlayedPage() {
@@ -7939,10 +7936,7 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         main.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        side.post(() -> {
-            if (side.getChildCount() > 7)
-                side.getChildAt(7).requestFocus();
-        });
+        side.post(() -> focusSidebarItem(side, 7));
     }
 
     private void showHistoryPage() {
@@ -8132,10 +8126,7 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         main.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        side.post(() -> {
-            if (side.getChildCount() > 8)
-                side.getChildAt(8).requestFocus();
-        });
+        side.post(() -> focusSidebarItem(side, 8));
     }
 
     private PlaybackEngine.SeriesHistoryGroup lastHistoryDetailGroup = null;
@@ -8514,10 +8505,7 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         main.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        side.post(() -> {
-            if (side.getChildCount() > 7)
-                side.getChildAt(7).requestFocus();
-        });
+        side.post(() -> focusSidebarItem(side, 7));
     }
 
     private void renderEntriesGrid6Col(LinearLayout container, java.util.List<CatalogData.Entry> entries) {
@@ -9118,14 +9106,36 @@ public class MainActivity extends Activity {
         builder.show();
     }
 
+    private void focusSidebarItem(LinearLayout side, int idx) {
+        if (side == null) return;
+        android.view.ViewGroup container = side;
+        if (side.getChildCount() == 1 && side.getChildAt(0) instanceof ScrollView) {
+            android.view.View inner = ((ScrollView) side.getChildAt(0)).getChildAt(0);
+            if (inner instanceof android.view.ViewGroup) {
+                container = (android.view.ViewGroup) inner;
+            }
+        }
+        if (idx >= 0 && idx < container.getChildCount()) {
+            container.getChildAt(idx).requestFocus();
+        }
+    }
+
     private LinearLayout buildSidebar(String currentSection) {
         sideNavButtons.clear();
         activeSidebarView = null;
+        LinearLayout outerSide = new LinearLayout(this);
+        outerSide.setOrientation(LinearLayout.VERTICAL);
+        outerSide.setBackgroundColor(Color.rgb(12, 15, 20));
+
+        ScrollView sideScroll = new ScrollView(this);
+        sideScroll.setVerticalScrollBarEnabled(false);
+        sideScroll.setFocusable(false);
+        sideScroll.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
+
         LinearLayout side = new LinearLayout(this);
         side.setOrientation(LinearLayout.VERTICAL);
         side.setGravity(Gravity.CENTER_HORIZONTAL);
-        side.setPadding(dp(6), dp(6), dp(6), dp(6));
-        side.setBackgroundColor(Color.rgb(12, 15, 20));
+        side.setPadding(dp(6), dp(6), dp(6), dp(14));
 
         // Emblema superior del proveedor activo + logo Leo TV (clic cambia proveedor
         // como en Lunified)
@@ -9169,6 +9179,9 @@ public class MainActivity extends Activity {
             b.setCornerRadius(12);
             b.setStroke(focused ? 3 : 2, focused ? Color.WHITE : Color.rgb(65, 75, 102));
             topBrand.setBackground(b);
+            if (focused) {
+                v.requestRectangleOnScreen(new android.graphics.Rect(0, -dp(16), v.getWidth(), v.getHeight() + dp(16)), false);
+            }
         });
 
         addSideIcon(side, "🔍", "search".equals(currentSection), "Buscar y Explorar",
@@ -9208,13 +9221,18 @@ public class MainActivity extends Activity {
             });
         }
 
-        android.widget.Space filler = new android.widget.Space(this);
-        side.addView(filler, new LinearLayout.LayoutParams(1, 0, 1));
+        android.view.View sep = new android.view.View(this);
+        sep.setBackgroundColor(Color.rgb(34, 42, 60));
+        LinearLayout.LayoutParams sepLp = new LinearLayout.LayoutParams(dp(40), dp(1));
+        sepLp.setMargins(0, dp(8), 0, dp(8));
+        side.addView(sep, sepLp);
 
         addSideIcon(side, "🚀", false, "Buscar Actualizaciones de Leo TV", this::triggerAppUpdateCheck);
         addSideIcon(side, "🔄", false, "Actualizar Catálogo y Deportes", this::triggerCatalogUpdate);
         addSideIcon(side, "⚙️", "sources".equals(currentSection), "Ajustes y Personalizar", this::showSettingsDialog);
-        return side;
+        sideScroll.addView(side, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        outerSide.addView(sideScroll, new LinearLayout.LayoutParams(-1, -1));
+        return outerSide;
     }
 
     private void triggerAppUpdateCheck() {
@@ -10102,29 +10120,6 @@ public class MainActivity extends Activity {
         contentBody.removeAllViews();
 
         LinearLayout headerRow = new LinearLayout(this);
-        headerRow.setOrientation(LinearLayout.HORIZONTAL);
-        headerRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams hrLp = new LinearLayout.LayoutParams(-1, -2);
-        hrLp.setMargins(0, 4, 0, 14);
-        contentBody.addView(headerRow, hrLp);
-
-        Button backTiles = tvAction("←  Categorías", "", () -> renderLunifiedTilesGrid(contentBody), 190, 62);
-        headerRow.addView(backTiles);
-
-        TextView heading = text("🔴  YouTube+ Hub · Búsquedas, Tráilers y Directos", 22, Color.WHITE);
-        heading.setTypeface(null, Typeface.BOLD);
-        heading.setPadding(14, 0, 0, 0);
-        headerRow.addView(heading);
-
-        android.widget.HorizontalScrollView pillScroll = new android.widget.HorizontalScrollView(this);
-        pillScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout pillRail = new LinearLayout(this);
-        pillRail.setOrientation(LinearLayout.HORIZONTAL);
-        pillRail.setPadding(dp(6), dp(4), dp(16), dp(12));
-
-        final LinearLayout ytListContainer = new LinearLayout(this);
-        ytListContainer.setOrientation(LinearLayout.VERTICAL);
-
         final TextView ytStatus = text("Cargando tráilers destacados de estrenos 2026...", 16, Color.LTGRAY);
         ytStatus.setPadding(dp(6), dp(6), dp(6), dp(12));
 
@@ -11105,8 +11100,8 @@ public class MainActivity extends Activity {
             }
             if (focusTarget != null && focusTarget.getChildCount() > 0) {
                 focusTarget.getChildAt(0).requestFocus();
-            } else if (side.getChildCount() > 2) {
-                side.getChildAt(2).requestFocus();
+            } else {
+                focusSidebarItem(side, 2);
             }
         });
     }
