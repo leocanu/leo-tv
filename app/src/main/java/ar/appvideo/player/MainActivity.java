@@ -4605,21 +4605,7 @@ public class MainActivity extends Activity {
 
         card.addView(posterWrap, new LinearLayout.LayoutParams(-1, posterHeight));
 
-        long savedPos = PlaybackEngine.getSavedPosition(this,
-                item.queryHint != null && !item.queryHint.isEmpty() ? item.queryHint : item.title);
-        if (savedPos > 10000) {
-            TextView resumeBadge = text("▶ " + PlaybackEngine.formatTime(savedPos), 10, Color.WHITE);
-            resumeBadge.setTypeface(null, Typeface.BOLD);
-            resumeBadge.setPadding(dp(6), dp(2), dp(6), dp(2));
-            GradientDrawable rbBg = new GradientDrawable();
-            rbBg.setColor(Color.argb(235, 220, 40, 40));
-            rbBg.setCornerRadius(dp(6));
-            resumeBadge.setBackground(rbBg);
-            android.widget.FrameLayout.LayoutParams rblp = new android.widget.FrameLayout.LayoutParams(-2, -2,
-                    Gravity.BOTTOM | Gravity.START);
-            rblp.setMargins(dp(6), 0, 0, dp(6));
-            posterWrap.addView(resumeBadge, rblp);
-        }
+        attachStatusBadgesToPoster(posterWrap, item);
 
         final int y = item.year > 1900 ? item.year : extractYearFromTitle(item.title);
         RatingEngine.RatingInfo rInfo = RatingEngine.getRating(item.title, item.year, item.isSeries, this);
@@ -4674,6 +4660,57 @@ public class MainActivity extends Activity {
         card.setOnClickListener(v -> onPosterClicked(item, v));
         attachRailNavigation(card);
         return card;
+    }
+
+    private void attachStatusBadgesToPoster(android.widget.FrameLayout posterWrap, PosterItem item) {
+        if (posterWrap == null || item == null) return;
+        String lookupTitle = (item.queryHint != null && !item.queryHint.isEmpty()) ? item.queryHint : item.title;
+
+        // 1. Señal de Favorito (arriba a la derecha)
+        boolean isFav = (item.rawEntry != null && ZappCatalogEngine.isFavorite(this, item.rawEntry))
+                || ZappCatalogEngine.isFavoriteTitle(this, item.title);
+        if (isFav) {
+            TextView favBadge = text("❤️ FAV", 9, Color.WHITE);
+            favBadge.setTypeface(null, Typeface.BOLD);
+            favBadge.setPadding(dp(6), dp(2), dp(6), dp(2));
+            GradientDrawable fbBg = new GradientDrawable();
+            fbBg.setColor(Color.argb(235, 210, 35, 70));
+            fbBg.setCornerRadius(dp(6));
+            favBadge.setBackground(fbBg);
+            android.widget.FrameLayout.LayoutParams fblp = new android.widget.FrameLayout.LayoutParams(-2, -2,
+                    Gravity.TOP | Gravity.END);
+            fblp.setMargins(0, dp(6), dp(6), 0);
+            posterWrap.addView(favBadge, fblp);
+        }
+
+        // 2. Señal de En Progreso / Viendo / Visto (abajo a la izquierda)
+        long savedPos = PlaybackEngine.getSavedPosition(this, lookupTitle);
+        String badgeText = null;
+        int badgeColor = Color.argb(235, 220, 40, 40);
+        if (savedPos > 10000) {
+            badgeText = "▶ " + PlaybackEngine.formatTime(savedPos);
+        } else {
+            String status = PlaybackEngine.getTitleStatusBadge(this, item.title);
+            if (status != null) {
+                badgeText = status;
+                badgeColor = status.startsWith("✓")
+                        ? Color.argb(235, 22, 163, 74)
+                        : Color.argb(235, 37, 99, 235);
+            }
+        }
+        if (badgeText != null) {
+            TextView stBadge = text(badgeText, 10, Color.WHITE);
+            stBadge.setTypeface(null, Typeface.BOLD);
+            stBadge.setPadding(dp(6), dp(2), dp(6), dp(2));
+            GradientDrawable sbBg = new GradientDrawable();
+            sbBg.setColor(badgeColor);
+            sbBg.setCornerRadius(dp(6));
+            stBadge.setBackground(sbBg);
+            android.widget.FrameLayout.LayoutParams sblp = new android.widget.FrameLayout.LayoutParams(-2, -2,
+                    Gravity.BOTTOM | Gravity.START);
+            sblp.setMargins(dp(6), 0, 0, dp(6));
+            posterWrap.addView(stBadge, sblp);
+        }
     }
 
     private android.view.View createTop10PosterCard(PosterItem item, int rank) {
@@ -5495,6 +5532,7 @@ public class MainActivity extends Activity {
 
         int posterH = (int) (cardWidth * 1.45f);
         card.addView(posterWrap, new LinearLayout.LayoutParams(-1, posterH));
+        attachStatusBadgesToPoster(posterWrap, item);
 
         final int y = item.year > 1900 ? item.year : extractYearFromTitle(item.title);
         RatingEngine.RatingInfo rInfo = RatingEngine.getRating(item.title, item.year, item.isSeries, this);

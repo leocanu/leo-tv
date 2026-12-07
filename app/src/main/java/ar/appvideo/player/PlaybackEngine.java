@@ -540,6 +540,37 @@ public final class PlaybackEngine {
                 .edit().putString(KEY_DETAILED_HISTORY, "[]").apply();
     }
 
+    /** Devuelve etiqueta de estado ('▶ Viendo' o '✓ Visto') si el título ya está en progreso o en el histórico */
+    public static String getTitleStatusBadge(Context ctx, String title) {
+        if (ctx == null || title == null || title.trim().isEmpty()) return null;
+        String norm = title.replaceAll("\\s*\\(\\d{4}\\)\\s*$", "")
+                .replaceAll("\\s*(?:[·|\\-|–—]\\s*)?(?i)(?:T\\d+\\s*E\\d+|T\\d+).*$", "")
+                .toLowerCase(Locale.ROOT).trim();
+        if (norm.isEmpty()) return null;
+
+        for (PlaybackProgress p : getContinueWatchingList(ctx)) {
+            if (p.title == null) continue;
+            String pt = p.title.replaceAll("\\s*\\(\\d{4}\\)\\s*$", "")
+                    .replaceAll("\\s*(?:[·|\\-|–—]\\s*)?(?i)(?:T\\d+\\s*E\\d+|T\\d+).*$", "")
+                    .toLowerCase(Locale.ROOT).trim();
+            if (pt.equals(norm)) {
+                return "▶ Viendo";
+            }
+        }
+        for (SeriesHistoryGroup g : getDetailedHistoryGroups(ctx)) {
+            if (g.baseTitle == null) continue;
+            String gt = g.baseTitle.replaceAll("\\s*\\(\\d{4}\\)\\s*$", "").toLowerCase(Locale.ROOT).trim();
+            if (gt.equals(norm)) {
+                int n = g.episodes.size();
+                if (n > 0 && g.episodes.get(0).season > 0) {
+                    return "▶ Viendo · " + n + (n == 1 ? " cap" : " caps");
+                }
+                return "✓ Visto";
+            }
+        }
+        return null;
+    }
+
     /** Formatea la fecha/hora de reproducción de forma legible */
     public static String formatPlayedAt(long timestampMs) {
         if (timestampMs <= 0) return "";

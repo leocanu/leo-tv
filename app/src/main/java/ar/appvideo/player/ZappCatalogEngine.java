@@ -1599,6 +1599,19 @@ public final class ZappCatalogEngine {
         return false;
     }
 
+    public static boolean isFavoriteTitle(Context ctx, String title) {
+        if (ctx == null || title == null || title.trim().isEmpty())
+            return false;
+        String norm = title.replaceAll("\\s*\\(\\d{4}\\)\\s*$", "").toLowerCase(Locale.ROOT).trim();
+        for (CatalogData.Entry e : getSavedList(ctx, KEY_FAVS)) {
+            if (e.title == null) continue;
+            String et = e.title.replaceAll("\\s*\\(\\d{4}\\)\\s*$", "").toLowerCase(Locale.ROOT).trim();
+            if (et.equals(norm))
+                return true;
+        }
+        return false;
+    }
+
     public static boolean toggleFavorite(Context ctx, CatalogData.Entry entry) {
         List<CatalogData.Entry> current = getSavedList(ctx, KEY_FAVS);
         String key = entryKey(entry);
