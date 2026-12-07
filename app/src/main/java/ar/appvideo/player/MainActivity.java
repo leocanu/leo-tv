@@ -68,18 +68,20 @@ public class MainActivity extends Activity {
     private int homeGeneration = 0;
     private long splashShownAtMs = 0L;
 
-    // Caché en memoria de carruseles y última búsqueda para navegación instantánea y estable
+    // Caché en memoria de carruseles y última búsqueda para navegación instantánea
+    // y estable
     private static final java.util.Map<String, java.util.List<PosterItem>> LIVE_ROW_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.Map<String, Long> LIVE_ROW_CACHE_TIME = new java.util.concurrent.ConcurrentHashMap<>();
     private String lastCachedSearchQuery = "";
     private boolean lastCachedSearchGlobal = true;
     private String lastCachedSearchProvider = "";
     private ZappCatalogEngine.GlobalSearchResult lastCachedSearchResult = null;
-    private final java.util.concurrent.ExecutorService searchExecutor = java.util.concurrent.Executors.newFixedThreadPool(2, r -> {
-        Thread t = new Thread(r, "leotv-search");
-        t.setDaemon(true);
-        return t;
-    });
+    private final java.util.concurrent.ExecutorService searchExecutor = java.util.concurrent.Executors
+            .newFixedThreadPool(2, r -> {
+                Thread t = new Thread(r, "leotv-search");
+                t.setDaemon(true);
+                return t;
+            });
     private java.util.concurrent.Future<?> pendingSearchTask = null;
 
     private void stopHeroSlideshow() {
@@ -140,7 +142,8 @@ public class MainActivity extends Activity {
     private final Runnable hideLiveChannelOsdRunnable = () -> {
         if (liveChannelOsdBox != null) {
             liveChannelOsdBox.animate().alpha(0f).translationY(-dp(20)).setDuration(240).withEndAction(() -> {
-                if (liveChannelOsdBox != null) liveChannelOsdBox.setVisibility(android.view.View.GONE);
+                if (liveChannelOsdBox != null)
+                    liveChannelOsdBox.setVisibility(android.view.View.GONE);
             }).start();
         }
     };
@@ -154,7 +157,8 @@ public class MainActivity extends Activity {
     private final Runnable dismissSplashRunnable = () -> dismissSplash();
     private int currentResizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT;
 
-    // Watchdog y Auto-fallback ante servidores inestables (mecanismo inspirado en tvl1)
+    // Watchdog y Auto-fallback ante servidores inestables (mecanismo inspirado en
+    // tvl1)
     private final java.util.Set<String> failedProvidersForCurrentTitle = new java.util.HashSet<>();
     private boolean isSwitchingUnstableServer = false;
     private Runnable bufferingWatchdogRunnable = null;
@@ -217,13 +221,15 @@ public class MainActivity extends Activity {
                                 sPoster, pos, dur, sOrigin, sKind);
                     }).start();
 
-                    // Detectar si está por terminar el capítulo de una serie (faltan menos de 80s o > 92%)
+                    // Detectar si está por terminar el capítulo de una serie (faltan menos de 80s o
+                    // > 92%)
                     if (currentPlayingEntry != null && !currentPlayingEntry.isMovie() && currentPlayingEpisode > 0) {
                         final long remainingMs = dur - pos;
                         final double progressRatio = (double) pos / (double) dur;
                         if ((remainingMs <= 80000 || progressRatio >= 0.92) && nextEpBannerBtn != null) {
                             runOnUiThread(() -> {
-                                if (nextEpBannerBtn != null && nextEpBannerBtn.getVisibility() != android.view.View.VISIBLE) {
+                                if (nextEpBannerBtn != null
+                                        && nextEpBannerBtn.getVisibility() != android.view.View.VISIBLE) {
                                     final int nextEp = currentPlayingEpisode + 1;
                                     nextEpBannerBtn.setText("⏭ Siguiente Capítulo (Cap. " + nextEp + ")");
                                     nextEpBannerBtn.setVisibility(android.view.View.VISIBLE);
@@ -252,7 +258,8 @@ public class MainActivity extends Activity {
     }
 
     private void showLiveChannelOsd(int channelNumber, int totalChannels, LiveTvEngine.LiveChannel ch) {
-        if (liveChannelOsdBox == null || ch == null) return;
+        if (liveChannelOsdBox == null || ch == null)
+            return;
         runOnUiThread(() -> {
             if (liveOsdNumText != null) {
                 liveOsdNumText.setText(String.format(java.util.Locale.ROOT, "%02d", channelNumber));
@@ -473,7 +480,8 @@ public class MainActivity extends Activity {
                     }
                 }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
 
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this);
         b.setTitle("ℹ️ Información del Video");
@@ -515,7 +523,8 @@ public class MainActivity extends Activity {
             intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(android.content.Intent.createChooser(intent, "Reproducir con reproductor externo..."));
         } catch (Exception e) {
-            Toast.makeText(this, "No se encontró ningún reproductor de video externo (ej. VLC o JustPlayer)", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "No se encontró ningún reproductor de video externo (ej. VLC o JustPlayer)",
+                    Toast.LENGTH_LONG).show();
         }
     }
 
@@ -525,26 +534,39 @@ public class MainActivity extends Activity {
             return;
         }
         final String[] providers = currentPlayingEntry.isMovie()
-                ? new String[] { "CineHax", "SoloLatino", "Cuevana", "CineCalidad", "Pelispedia", "Pelisplus", "Moflix", "GoodStream" }
-                : new String[] { "CineHax", "SoloLatino", "Cuevana", "Seriesflix", "Pelispedia", "Pelisplus", "Moflix", "GoodStream", "LatAnime", "TioAnime" };
+                ? new String[] { "CineHax", "SoloLatino", "Cuevana", "CineCalidad", "Pelispedia", "Pelisplus", "Moflix",
+                        "GoodStream" }
+                : new String[] { "CineHax", "SoloLatino", "Cuevana", "Seriesflix", "Pelispedia", "Pelisplus", "Moflix",
+                        "GoodStream", "LatAnime", "TioAnime" };
 
         String[] displayNames = new String[providers.length];
         int selected = -1;
         for (int i = 0; i < providers.length; i++) {
             String p = providers[i];
             String label = p;
-            if ("CineHax".equals(p)) label = "🌟 CineHax (Vimeos Full HD)";
-            else if ("SoloLatino".equals(p)) label = "🌐 SoloLatino (Multi-calidad)";
-            else if ("Cuevana".equals(p)) label = "🌐 Cuevana (Servidores rápidos)";
-            else if ("CineCalidad".equals(p)) label = "🌐 CineCalidad (Audio Latino HD)";
-            else if ("Pelispedia".equals(p)) label = "🌐 Pelispedia";
-            else if ("Pelisplus".equals(p)) label = "🌐 Pelisplus (Audio Latino)";
-            else if ("Moflix".equals(p)) label = "🌐 Moflix Stream (Multi-servidor)";
-            else if ("GoodStream".equals(p)) label = "🌐 GoodStream (HD Rápido)";
-            else if ("Seriesflix".equals(p)) label = "🌐 Seriesflix";
-            else if ("LatAnime".equals(p) || "TioAnime".equals(p)) label = "⛩️ " + p + " (Anime HD)";
+            if ("CineHax".equals(p))
+                label = "🌟 CineHax (Vimeos Full HD)";
+            else if ("SoloLatino".equals(p))
+                label = "🌐 SoloLatino (Multi-calidad)";
+            else if ("Cuevana".equals(p))
+                label = "🌐 Cuevana (Servidores rápidos)";
+            else if ("CineCalidad".equals(p))
+                label = "🌐 CineCalidad (Audio Latino HD)";
+            else if ("Pelispedia".equals(p))
+                label = "🌐 Pelispedia";
+            else if ("Pelisplus".equals(p))
+                label = "🌐 Pelisplus (Audio Latino)";
+            else if ("Moflix".equals(p))
+                label = "🌐 Moflix Stream (Multi-servidor)";
+            else if ("GoodStream".equals(p))
+                label = "🌐 GoodStream (HD Rápido)";
+            else if ("Seriesflix".equals(p))
+                label = "🌐 Seriesflix";
+            else if ("LatAnime".equals(p) || "TioAnime".equals(p))
+                label = "⛩️ " + p + " (Anime HD)";
 
-            if (p.equalsIgnoreCase(currentPlayingOrigin) || (currentPlayingOrigin != null && currentPlayingOrigin.contains(p))) {
+            if (p.equalsIgnoreCase(currentPlayingOrigin)
+                    || (currentPlayingOrigin != null && currentPlayingOrigin.contains(p))) {
                 label += " (Actual) ✓";
                 selected = i;
             }
@@ -566,9 +588,11 @@ public class MainActivity extends Activity {
     }
 
     private static String normalizeForMatch(String s) {
-        if (s == null) return "";
+        if (s == null)
+            return "";
         String pre = s.replace("½", " 1 2 ").replace("1/2", " 1 2 ");
-        String norm = java.text.Normalizer.normalize(pre.toLowerCase(java.util.Locale.ROOT), java.text.Normalizer.Form.NFD);
+        String norm = java.text.Normalizer.normalize(pre.toLowerCase(java.util.Locale.ROOT),
+                java.text.Normalizer.Form.NFD);
         norm = norm.replaceAll("\\p{M}", "");
         norm = norm.replaceAll("[^a-z0-9\\s]", " ");
         return norm.replaceAll("\\s+", " ").trim();
@@ -578,12 +602,18 @@ public class MainActivity extends Activity {
         String t = normalizeForMatch(target);
         String c = normalizeForMatch(candidate);
         String a = normalizeForMatch(alt);
-        if (t.isEmpty() || c.isEmpty()) return false;
-        if (t.equals(c) || t.contains(c) || c.contains(t)) return true;
-        if (!a.isEmpty() && (a.equals(c) || a.contains(c) || c.contains(a))) return true;
+        if (t.isEmpty() || c.isEmpty())
+            return false;
+        if (t.equals(c) || t.contains(c) || c.contains(t))
+            return true;
+        if (!a.isEmpty() && (a.equals(c) || a.contains(c) || c.contains(a)))
+            return true;
 
-        if ((t.contains("cuento de la criada") || a.contains("cuento de la criada")) && (c.contains("handmaid") || c.contains("cuento de la criada"))) return true;
-        if (c.contains("cuento de la criada") && (t.contains("handmaid") || a.contains("handmaid"))) return true;
+        if ((t.contains("cuento de la criada") || a.contains("cuento de la criada"))
+                && (c.contains("handmaid") || c.contains("cuento de la criada")))
+            return true;
+        if (c.contains("cuento de la criada") && (t.contains("handmaid") || a.contains("handmaid")))
+            return true;
 
         String[] tWords = t.split(" ");
         String[] cWords = c.split(" ");
@@ -600,7 +630,8 @@ public class MainActivity extends Activity {
                 }
             }
         }
-        if (tTotal > 0 && tMatches >= Math.max(1, tTotal / 2)) return true;
+        if (tTotal > 0 && tMatches >= Math.max(1, tTotal / 2))
+            return true;
 
         if (!a.isEmpty()) {
             String[] aWords = a.split(" ");
@@ -617,13 +648,15 @@ public class MainActivity extends Activity {
                     }
                 }
             }
-            if (aTotal > 0 && aMatches >= Math.max(1, aTotal / 2)) return true;
+            if (aTotal > 0 && aMatches >= Math.max(1, aTotal / 2))
+                return true;
         }
         return false;
     }
 
     private void switchStreamProvider(String targetProviderName) {
-        if (currentPlayingEntry == null) return;
+        if (currentPlayingEntry == null)
+            return;
         VideoProvider vp = VideoProviders.find(targetProviderName);
         if (vp == null) {
             Toast.makeText(this, "Servidor no disponible", Toast.LENGTH_SHORT).show();
@@ -645,11 +678,13 @@ public class MainActivity extends Activity {
                     ZappCatalogEngine.resolveTmdbTvId(entry);
                 }
                 link = vp.resolve(entry, season, episode);
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
 
             if (link == null) {
                 try {
-                    String cleanTitle = entry.title == null ? "" : entry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim();
+                    String cleanTitle = entry.title == null ? ""
+                            : entry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim();
                     CatalogData.CatalogPage cp = vp.catalog(entry.isMovie() ? "movie" : "serie", cleanTitle, 1);
                     if (cp != null && cp.entries != null) {
                         for (CatalogData.Entry cand : cp.entries) {
@@ -658,11 +693,14 @@ public class MainActivity extends Activity {
                             }
                             try {
                                 link = vp.resolve(cand, season, episode);
-                                if (link != null) break;
-                            } catch (Exception ignored) {}
+                                if (link != null)
+                                    break;
+                            } catch (Exception ignored) {
+                            }
                         }
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
             }
 
             final VideoProvider.VideoLink finalLink = link;
@@ -674,15 +712,19 @@ public class MainActivity extends Activity {
                         externalPlayer.seekTo(resumePos);
                     }
                 } else {
-                    Toast.makeText(MainActivity.this, "No se encontró enlace en " + targetProviderName + ". Manteniendo fuente actual.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(MainActivity.this,
+                            "No se encontró enlace en " + targetProviderName + ". Manteniendo fuente actual.",
+                            Toast.LENGTH_LONG).show();
                 }
             });
         });
     }
 
     private void autoFallbackUnstableServer(String reason) {
-        if (isSwitchingUnstableServer) return;
-        if (currentPlayingEntry == null) return;
+        if (isSwitchingUnstableServer)
+            return;
+        if (currentPlayingEntry == null)
+            return;
 
         isSwitchingUnstableServer = true;
         if (currentPlayingOrigin != null && !currentPlayingOrigin.trim().isEmpty()) {
@@ -699,17 +741,17 @@ public class MainActivity extends Activity {
         showStatus("⚠️ Servidor inestable (" + reason + "). Buscando la fuente estable más rápida…");
 
         videoResolvers.submit(() -> {
-            boolean isAnime = entry.title != null && (
-                entry.title.toLowerCase().contains("dragon ball") ||
-                entry.title.toLowerCase().contains("naruto") ||
-                entry.title.toLowerCase().contains("one piece") ||
-                entry.title.toLowerCase().contains("bleach") ||
-                entry.title.toLowerCase().contains("anime") ||
-                "anime".equalsIgnoreCase(entry.kind)
-            );
+            boolean isAnime = entry.title != null && (entry.title.toLowerCase().contains("dragon ball") ||
+                    entry.title.toLowerCase().contains("naruto") ||
+                    entry.title.toLowerCase().contains("one piece") ||
+                    entry.title.toLowerCase().contains("bleach") ||
+                    entry.title.toLowerCase().contains("anime") ||
+                    "anime".equalsIgnoreCase(entry.kind));
             String[] candidateProviders = isAnime
-                    ? new String[] { "LatAnime", "TioAnime", "JKAnime", "CineHax", "SoloLatino", "Seriesflix", "Cuevana" }
-                    : new String[] { "CineHax", "SoloLatino", "CineCalidad", "Seriesflix", "Cuevana", "LatAnime", "TioAnime", "Pelispedia", "FlixLatam", "HenaoJara" };
+                    ? new String[] { "LatAnime", "TioAnime", "JKAnime", "CineHax", "SoloLatino", "Seriesflix",
+                            "Cuevana" }
+                    : new String[] { "CineHax", "SoloLatino", "CineCalidad", "Seriesflix", "Cuevana", "LatAnime",
+                            "TioAnime", "Pelispedia", "FlixLatam", "HenaoJara" };
 
             String cleanTitle = entry.title == null ? "" : entry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim();
             String altTitle = entry.originalTitle == null ? "" : entry.originalTitle.trim();
@@ -723,7 +765,8 @@ public class MainActivity extends Activity {
                     continue; // Saltar proveedores que ya fallaron o están inestables
                 }
                 VideoProvider vp = VideoProviders.find(pName);
-                if (vp == null) continue;
+                if (vp == null)
+                    continue;
 
                 try {
                     resolvedLink = vp.resolve(entry, season, episode);
@@ -732,11 +775,13 @@ public class MainActivity extends Activity {
                         resolvedProviderName = vp.name();
                         break;
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
 
                 // Si no resolvió directo, buscar en catálogo del proveedor por nombre
                 for (String q : queries) {
-                    if (q.isEmpty()) continue;
+                    if (q.isEmpty())
+                        continue;
                     try {
                         CatalogData.CatalogPage cp = vp.catalog(entry.isMovie() ? "movie" : "serie", q, 1);
                         if (cp != null && cp.entries != null) {
@@ -751,13 +796,17 @@ public class MainActivity extends Activity {
                                         resolvedProviderName = vp.name();
                                         break;
                                     }
-                                } catch (Exception ignored) {}
+                                } catch (Exception ignored) {
+                                }
                             }
                         }
-                    } catch (Exception ignored) {}
-                    if (resolvedLink != null) break;
+                    } catch (Exception ignored) {
+                    }
+                    if (resolvedLink != null)
+                        break;
                 }
-                if (resolvedLink != null) break;
+                if (resolvedLink != null)
+                    break;
             }
 
             final VideoProvider.VideoLink finalLink = resolvedLink;
@@ -797,14 +846,17 @@ public class MainActivity extends Activity {
             if (provider != null && !"Catálogo Global TV".equals(entry.providerName)) {
                 try {
                     link = provider.resolve(entry, season, episode);
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
             }
             if (link == null) {
-                String[] fallbackProviders = new String[] { "CineHax", "SoloLatino", "Cuevana", "CineCalidad", "Pelispedia", "Pelisplus", "Moflix", "GoodStream" };
+                String[] fallbackProviders = new String[] { "CineHax", "SoloLatino", "Cuevana", "CineCalidad",
+                        "Pelispedia", "Pelisplus", "Moflix", "GoodStream" };
                 String cleanTitle = entry.title == null ? "" : entry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim();
                 outer: for (String pName : fallbackProviders) {
                     VideoProvider vp = VideoProviders.find(pName);
-                    if (vp == null) continue;
+                    if (vp == null)
+                        continue;
                     try {
                         CatalogData.CatalogPage cp = vp.catalog(entry.isMovie() ? "movie" : "serie", cleanTitle, 1);
                         if (cp != null && cp.entries != null) {
@@ -818,17 +870,20 @@ public class MainActivity extends Activity {
                                         resolvedProviderName = vp.name();
                                         break outer;
                                     }
-                                } catch (Exception ignored) {}
+                                } catch (Exception ignored) {
+                                }
                             }
                         }
-                    } catch (Exception ignored) {}
+                    } catch (Exception ignored) {
+                    }
                 }
             }
             final VideoProvider.VideoLink resolved = link;
             runOnUiThread(() -> {
                 providerLoading = false;
                 if (resolved == null || resolved.url == null || resolved.url.isEmpty()) {
-                    Toast.makeText(MainActivity.this, "No se pudo obtener enlace para reproductor externo", Toast.LENGTH_LONG).show();
+                    Toast.makeText(MainActivity.this, "No se pudo obtener enlace para reproductor externo",
+                            Toast.LENGTH_LONG).show();
                 } else {
                     launchExternalPlayer(title, resolved.url, resolved.headers);
                 }
@@ -1235,7 +1290,8 @@ public class MainActivity extends Activity {
         chanHeading.setPadding(dp(4), 0, dp(4), dp(8));
         chanCol.addView(chanHeading);
 
-        // Botón destacado Pantalla Completa en la parte superior de la columna de canales (anti-dummies)
+        // Botón destacado Pantalla Completa en la parte superior de la columna de
+        // canales (anti-dummies)
         Button topFsBtn = new Button(this);
         topFsBtn.setText("⛶  VER EN PANTALLA COMPLETA  (OK)");
         topFsBtn.setTextColor(Color.WHITE);
@@ -1805,7 +1861,8 @@ public class MainActivity extends Activity {
                     mainHandler.removeCallbacks(liveTvTuneRunnable);
                     liveTvTuneRunnable = null;
                 }
-                if (activeTvChannel != null && ch.id.equals(activeTvChannel.id) && liveTvPlayer != null && liveTvPlayer.isPlaying()) {
+                if (activeTvChannel != null && ch.id.equals(activeTvChannel.id) && liveTvPlayer != null
+                        && liveTvPlayer.isPlaying()) {
                     enterLiveTvFullscreen();
                 } else {
                     tuneLiveChannel(ch);
@@ -1957,7 +2014,9 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> startLivePlayerInternal(ch, ch.backupUrl));
                 }
             }).start();
-        } else if (ch.streamUrl != null && (ch.streamUrl.contains("tvf90.com") || ch.streamUrl.contains("r=") || GiaP2pEngine.isGiaUrl(ch.streamUrl))
+        } else if (ch.streamUrl != null
+                && (ch.streamUrl.contains("tvf90.com") || ch.streamUrl.contains("r=")
+                        || GiaP2pEngine.isGiaUrl(ch.streamUrl))
                 && !ch.streamUrl.contains(".m3u8")) {
             new Thread(() -> {
                 try {
@@ -2098,7 +2157,8 @@ public class MainActivity extends Activity {
                                 } else {
                                     if (liveTvStatus != null) {
                                         liveTvStatus.setVisibility(android.view.View.VISIBLE);
-                                        liveTvStatus.setText("⚠️ Señal lenta o congelada. Probá otro canal si no retoma.");
+                                        liveTvStatus
+                                                .setText("⚠️ Señal lenta o congelada. Probá otro canal si no retoma.");
                                     }
                                 }
                             }
@@ -2202,7 +2262,9 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> playMovie(chName, ch.backupUrl, "TV en Vivo (" + chName + ")"));
                 }
             }).start();
-        } else if (ch.streamUrl != null && (ch.streamUrl.contains("tvf90.com") || ch.streamUrl.contains("r=") || ch.streamUrl.contains("stream=") || GiaP2pEngine.isGiaUrl(ch.streamUrl))
+        } else if (ch.streamUrl != null
+                && (ch.streamUrl.contains("tvf90.com") || ch.streamUrl.contains("r=")
+                        || ch.streamUrl.contains("stream=") || GiaP2pEngine.isGiaUrl(ch.streamUrl))
                 && !ch.streamUrl.contains(".m3u8")) {
             new Thread(() -> {
                 try {
@@ -2251,7 +2313,8 @@ public class MainActivity extends Activity {
             }
         }
         int nextIdx = (curIdx + delta) % currentCategoryChannels.size();
-        if (nextIdx < 0) nextIdx += currentCategoryChannels.size();
+        if (nextIdx < 0)
+            nextIdx += currentCategoryChannels.size();
         LiveTvEngine.LiveChannel nextCh = currentCategoryChannels.get(nextIdx);
         activeTvChannel = nextCh;
         showLiveChannelOsd(nextIdx + 1, currentCategoryChannels.size(), nextCh);
@@ -2341,17 +2404,17 @@ public class MainActivity extends Activity {
     private static String detectM3uLanguage(String title, String group) {
         String t = ((title != null ? title : "") + " " + (group != null ? group : "")).toLowerCase();
         if (t.contains("es |") || t.contains("es:") || t.contains("spain") || t.contains("españ") ||
-            t.contains("latino") || t.contains("latam") || t.contains("arg") || t.contains("mex") ||
-            t.contains("colomb") || t.contains("chile") || t.contains("peru") || t.contains("uruguay") ||
-            t.contains("conmebol") || t.contains("laliga") || t.contains("dazn") || t.contains("movistar") ||
-            t.contains("pelicula") || t.contains("película") || t.contains("cine") || t.contains("infantil") ||
-            t.contains("noticia") || t.contains("deporte") || t.contains("fútbol") || t.contains("futbol") ||
-            t.contains("musica") || t.contains("música") || t.contains("abierto") || t.contains("canales") ||
-            t.contains("en vivo") || t.contains("serie")) {
+                t.contains("latino") || t.contains("latam") || t.contains("arg") || t.contains("mex") ||
+                t.contains("colomb") || t.contains("chile") || t.contains("peru") || t.contains("uruguay") ||
+                t.contains("conmebol") || t.contains("laliga") || t.contains("dazn") || t.contains("movistar") ||
+                t.contains("pelicula") || t.contains("película") || t.contains("cine") || t.contains("infantil") ||
+                t.contains("noticia") || t.contains("deporte") || t.contains("fútbol") || t.contains("futbol") ||
+                t.contains("musica") || t.contains("música") || t.contains("abierto") || t.contains("canales") ||
+                t.contains("en vivo") || t.contains("serie")) {
             return "es";
         }
         if (t.contains("usa") || t.contains("us:") || t.contains("uk:") || t.contains("english") ||
-            t.contains("inglés") || t.contains("ingles") || t.contains("canada") || t.contains("australia")) {
+                t.contains("inglés") || t.contains("ingles") || t.contains("canada") || t.contains("australia")) {
             return "en";
         }
         if (t.contains("br:") || t.contains("pt:") || t.contains("brasil") || t.contains("portug")) {
@@ -2369,35 +2432,35 @@ public class MainActivity extends Activity {
     private static String detectM3uGenre(String title, String group) {
         String t = ((title != null ? title : "") + " " + (group != null ? group : "")).toLowerCase();
         if (t.contains("deport") || t.contains("sport") || t.contains("futbol") || t.contains("fútbol") ||
-            t.contains("laliga") || t.contains("dazn") || t.contains("champions") || t.contains("espn") ||
-            t.contains("fox sport") || t.contains("tyc") || t.contains("nba") || t.contains("f1") ||
-            t.contains("ufc") || t.contains("wwe") || t.contains("motogp") || t.contains("directv") ||
-            t.contains("conmebol") || t.contains("ppv") || t.contains("copa")) {
+                t.contains("laliga") || t.contains("dazn") || t.contains("champions") || t.contains("espn") ||
+                t.contains("fox sport") || t.contains("tyc") || t.contains("nba") || t.contains("f1") ||
+                t.contains("ufc") || t.contains("wwe") || t.contains("motogp") || t.contains("directv") ||
+                t.contains("conmebol") || t.contains("ppv") || t.contains("copa")) {
             return "sports";
         }
         if (t.contains("cine") || t.contains("pelicul") || t.contains("películ") || t.contains("movie") ||
-            t.contains("cinema") || t.contains("hbo") || t.contains("max") || t.contains("star ") ||
-            t.contains("warner") || t.contains("tnt") || t.contains("paramount")) {
+                t.contains("cinema") || t.contains("hbo") || t.contains("max") || t.contains("star ") ||
+                t.contains("warner") || t.contains("tnt") || t.contains("paramount")) {
             return "movies";
         }
         if (t.contains("serie") || t.contains("series")) {
             return "series";
         }
         if (t.contains("noticia") || t.contains("news") || t.contains("24h") || t.contains("24 horas") ||
-            t.contains("tn ") || t.contains("c26") || t.contains("a24") || t.contains("cnn") || t.contains("bbc")) {
+                t.contains("tn ") || t.contains("c26") || t.contains("a24") || t.contains("cnn") || t.contains("bbc")) {
             return "news";
         }
         if (t.contains("kid") || t.contains("infantil") || t.contains("dibujo") || t.contains("cartoon") ||
-            t.contains("disney") || t.contains("nick") || t.contains("boomerang") || t.contains("animac") ||
-            t.contains("anime") || t.contains("toons") || t.contains("junior")) {
+                t.contains("disney") || t.contains("nick") || t.contains("boomerang") || t.contains("animac") ||
+                t.contains("anime") || t.contains("toons") || t.contains("junior")) {
             return "kids";
         }
         if (t.contains("music") || t.contains("música") || t.contains("musica") || t.contains("mtv") ||
-            t.contains("vh1") || t.contains("concierto") || t.contains("hit")) {
+                t.contains("vh1") || t.contains("concierto") || t.contains("hit")) {
             return "music";
         }
         if (t.contains("doc") || t.contains("documental") || t.contains("discovery") || t.contains("nat geo") ||
-            t.contains("history") || t.contains("animal") || t.contains("ciencia")) {
+                t.contains("history") || t.contains("animal") || t.contains("ciencia")) {
             return "documentary";
         }
         return "general";
@@ -2405,7 +2468,8 @@ public class MainActivity extends Activity {
 
     private static String detectM3uCountry(String title, String group) {
         String t = ((title != null ? title : "") + " " + (group != null ? group : "")).toLowerCase();
-        if (t.contains("es |") || t.contains("es:") || t.contains("spain") || t.contains("españa") || t.contains("espana") || t.contains("movistar")) {
+        if (t.contains("es |") || t.contains("es:") || t.contains("spain") || t.contains("españa")
+                || t.contains("espana") || t.contains("movistar")) {
             return "ES";
         }
         if (t.contains("ar:") || t.contains("arg |") || t.contains("argentina") || t.contains("buenos aires")) {
@@ -2426,7 +2490,8 @@ public class MainActivity extends Activity {
         if (t.contains("br:") || t.contains("brasil") || t.contains("brazil")) {
             return "BR";
         }
-        if (t.contains("latino") || t.contains("latam") || t.contains("sudamerica") || t.contains("conmebol") || t.contains("pe:") || t.contains("uy:")) {
+        if (t.contains("latino") || t.contains("latam") || t.contains("sudamerica") || t.contains("conmebol")
+                || t.contains("pe:") || t.contains("uy:")) {
             return "LATAM";
         }
         return "OTHER";
@@ -2534,13 +2599,13 @@ public class MainActivity extends Activity {
         langRow.setPadding(0, dp(2), 0, dp(6));
 
         String[][] langOptions = new String[][] {
-            { "all", "⭐ Todos los idiomas" },
-            { "es", "🇪🇸 Español / Latino" },
-            { "en", "🇬🇧 Inglés" },
-            { "pt", "🇧🇷 Portugués" },
-            { "fr", "🇫🇷 Francés" },
-            { "it", "🇮🇹 Italiano" },
-            { "other", "🌍 Otros" }
+                { "all", "⭐ Todos los idiomas" },
+                { "es", "🇪🇸 Español / Latino" },
+                { "en", "🇬🇧 Inglés" },
+                { "pt", "🇧🇷 Portugués" },
+                { "fr", "🇫🇷 Francés" },
+                { "it", "🇮🇹 Italiano" },
+                { "other", "🌍 Otros" }
         };
         for (String[] opt : langOptions) {
             final String code = opt[0];
@@ -2573,15 +2638,15 @@ public class MainActivity extends Activity {
         genreRow.setPadding(0, dp(2), 0, dp(6));
 
         String[][] genreOptions = new String[][] {
-            { "all", "⭐ Todos los géneros" },
-            { "sports", "⚽ Deportes & Fútbol" },
-            { "movies", "🎬 Cine & Películas" },
-            { "series", "🍿 Series" },
-            { "news", "📰 Noticias" },
-            { "kids", "🧸 Infantil" },
-            { "music", "🎵 Música" },
-            { "documentary", "🦁 Documentales" },
-            { "general", "📺 General / Variedades" }
+                { "all", "⭐ Todos los géneros" },
+                { "sports", "⚽ Deportes & Fútbol" },
+                { "movies", "🎬 Cine & Películas" },
+                { "series", "🍿 Series" },
+                { "news", "📰 Noticias" },
+                { "kids", "🧸 Infantil" },
+                { "music", "🎵 Música" },
+                { "documentary", "🦁 Documentales" },
+                { "general", "📺 General / Variedades" }
         };
         for (String[] opt : genreOptions) {
             final String code = opt[0];
@@ -2614,16 +2679,16 @@ public class MainActivity extends Activity {
         countryRow.setPadding(0, dp(2), 0, dp(6));
 
         String[][] countryOptions = new String[][] {
-            { "ALL", "⭐ Todos los países" },
-            { "ES", "🇪🇸 España" },
-            { "AR", "🇦🇷 Argentina" },
-            { "MX", "🇲🇽 México" },
-            { "CL", "🇨🇱 Chile" },
-            { "CO", "🇨🇴 Colombia" },
-            { "US", "🇺🇸 Estados Unidos" },
-            { "BR", "🇧🇷 Brasil" },
-            { "LATAM", "🌎 Sudamérica / Latino" },
-            { "OTHER", "🌍 Internacional" }
+                { "ALL", "⭐ Todos los países" },
+                { "ES", "🇪🇸 España" },
+                { "AR", "🇦🇷 Argentina" },
+                { "MX", "🇲🇽 México" },
+                { "CL", "🇨🇱 Chile" },
+                { "CO", "🇨🇴 Colombia" },
+                { "US", "🇺🇸 Estados Unidos" },
+                { "BR", "🇧🇷 Brasil" },
+                { "LATAM", "🌎 Sudamérica / Latino" },
+                { "OTHER", "🌍 Internacional" }
         };
         for (String[] opt : countryOptions) {
             final String code = opt[0];
@@ -2978,7 +3043,8 @@ public class MainActivity extends Activity {
                 java.net.HttpURLConnection c = (java.net.HttpURLConnection) endpoint.openConnection();
                 c.setConnectTimeout(9000);
                 c.setReadTimeout(15000);
-                c.setRequestProperty("User-Agent", sourceUrl.contains("get.php") ? "IPTVSmartersPro" : "VideoPropia-TV/0.3");
+                c.setRequestProperty("User-Agent",
+                        sourceUrl.contains("get.php") ? "IPTVSmartersPro" : "VideoPropia-TV/0.3");
                 c.setInstanceFollowRedirects(true);
                 try (java.io.BufferedReader r = new java.io.BufferedReader(
                         new java.io.InputStreamReader(c.getInputStream(), "UTF-8"))) {
@@ -3150,14 +3216,14 @@ public class MainActivity extends Activity {
         langRow.setPadding(0, dp(2), 0, dp(8));
 
         String[][] langOptions = new String[][] {
-            { "all", "⭐ Todos los idiomas" },
-            { "es", "🇪🇸 Español / Latino" },
-            { "en", "🇬🇧 Inglés" },
-            { "pt", "🇧🇷 Portugués" },
-            { "fr", "🇫🇷 Francés" },
-            { "it", "🇮🇹 Italiano" },
-            { "de", "🇩🇪 Alemán" },
-            { "other", "🌍 Otros" }
+                { "all", "⭐ Todos los idiomas" },
+                { "es", "🇪🇸 Español / Latino" },
+                { "en", "🇬🇧 Inglés" },
+                { "pt", "🇧🇷 Portugués" },
+                { "fr", "🇫🇷 Francés" },
+                { "it", "🇮🇹 Italiano" },
+                { "de", "🇩🇪 Alemán" },
+                { "other", "🌍 Otros" }
         };
         for (String[] opt : langOptions) {
             final String lCode = opt[0];
@@ -4481,13 +4547,15 @@ public class MainActivity extends Activity {
     }
 
     private static int extractYearFromTitle(String title) {
-        if (title == null) return 0;
+        if (title == null)
+            return 0;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\b(19\\d\\d|20\\d\\d)\\b").matcher(title);
         int last = 0;
         while (m.find()) {
             try {
                 last = Integer.parseInt(m.group(1));
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
         return last;
     }
@@ -4562,7 +4630,8 @@ public class MainActivity extends Activity {
             meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s%s", rInfo.score, rInfo.source, initYStr), 12,
                     Color.rgb(245, 197, 66));
         } else {
-            meta = text(initYear > 1900 ? "Sin calificación" + initYStr : "Sin calificación", 12, Color.rgb(170, 180, 195));
+            meta = text(initYear > 1900 ? "Sin calificación" + initYStr : "Sin calificación", 12,
+                    Color.rgb(170, 180, 195));
             RatingEngine.resolveRatingAsync(item.title, item.year, item.isSeries, item.rawEntry, this, r -> {
                 if (r != null) {
                     int ry = initYear > 1900 ? initYear : r.year;
@@ -4668,7 +4737,8 @@ public class MainActivity extends Activity {
             meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s%s", rInfo.score, rInfo.source, initYStr), 11,
                     Color.rgb(245, 197, 66));
         } else {
-            meta = text(initYear > 1900 ? "Sin calificación" + initYStr : "Sin calificación", 11, Color.rgb(170, 180, 195));
+            meta = text(initYear > 1900 ? "Sin calificación" + initYStr : "Sin calificación", 11,
+                    Color.rgb(170, 180, 195));
             RatingEngine.resolveRatingAsync(item.title, item.year, item.isSeries, item.rawEntry, this, r -> {
                 if (r != null) {
                     int ry = initYear > 1900 ? initYear : r.year;
@@ -4797,7 +4867,8 @@ public class MainActivity extends Activity {
         showStatus("Cargando ficha de " + item.title + "...");
         videoResolvers.submit(() -> {
             CatalogData.Entry found = null;
-            // 1. Coincidencia estricta en CineHax (nunca abrir un título ajeno ni saltar al buscador)
+            // 1. Coincidencia estricta en CineHax (nunca abrir un título ajeno ni saltar al
+            // buscador)
             try {
                 CatalogData.CatalogPage cp = CineHaxProvider.catalog(item.isSeries ? "serie" : "movie", searchTitle, 1);
                 if (cp != null && cp.entries != null) {
@@ -4809,7 +4880,8 @@ public class MainActivity extends Activity {
                         }
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
 
             // 2. Si no estuvo en CineHax, buscar ficha exacta en TMDB Español
             if (found == null) {
@@ -4830,7 +4902,8 @@ public class MainActivity extends Activity {
                             }
                         }
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
             }
 
             // 3. Si es serie y aún no se halló, intentar TVMaze exacto
@@ -4844,14 +4917,17 @@ public class MainActivity extends Activity {
                             break;
                         }
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
             }
 
-            // 4. Último recurso seguro: construir la ficha directa del título elegido (NUNCA saltar al buscador)
+            // 4. Último recurso seguro: construir la ficha directa del título elegido
+            // (NUNCA saltar al buscador)
             if (found == null) {
                 String safeProv = (item.providerName != null && !item.providerName.isEmpty()
                         && !"Catálogo Global TV".equals(item.providerName)) ? item.providerName : activeProvider;
-                if (safeProv == null || safeProv.isEmpty()) safeProv = "CineHax";
+                if (safeProv == null || safeProv.isEmpty())
+                    safeProv = "CineHax";
                 found = new CatalogData.Entry(
                         item.title,
                         0,
@@ -4938,6 +5014,10 @@ public class MainActivity extends Activity {
         }
         if ("watch_later".equals(carouselId)) {
             showWatchLaterPage();
+            return;
+        }
+        if ("continue_watching".equals(carouselId)) {
+            showHistoryPage();
             return;
         }
         if (pageScroll != null) {
@@ -5114,7 +5194,8 @@ public class MainActivity extends Activity {
                         final java.util.List<PosterItem> newItems = new java.util.ArrayList<>();
                         final boolean[] nextAvailable = new boolean[] { false };
 
-                        if ("YouTube+".equals(providerName) || (categoryTitle != null && categoryTitle.contains("Conciertos"))) {
+                        if ("YouTube+".equals(providerName)
+                                || (categoryTitle != null && categoryTitle.contains("Conciertos"))) {
                             String[] concertQueries = new String[] {
                                     "concierto completo recital en vivo hd",
                                     "recital completo estadio vivo hd rock",
@@ -5126,7 +5207,8 @@ public class MainActivity extends Activity {
                             java.util.List<CatalogData.Entry> ytRes = YouTubeEngine.search(q);
                             if (ytRes != null && !ytRes.isEmpty()) {
                                 for (CatalogData.Entry e : ytRes) {
-                                    newItems.add(new PosterItem(e.title, e.year > 0 ? e.year : 2024, false, e.poster, "YouTube+", e.title, e));
+                                    newItems.add(new PosterItem(e.title, e.year > 0 ? e.year : 2024, false, e.poster,
+                                            "YouTube+", e.title, e));
                                 }
                             }
                             nextAvailable[0] = pageToLoad < 5;
@@ -5136,16 +5218,23 @@ public class MainActivity extends Activity {
                                 if (prov != null) {
                                     res = prov.catalog(kind, query, pageToLoad);
                                 }
-                            } catch (Exception ignored) {}
+                            } catch (Exception ignored) {
+                            }
 
-                            boolean isTurkish = (categoryTitle != null && categoryTitle.contains("Turcas")) || (kind != null && kind.contains("tr"));
-                            boolean isKorean = (categoryTitle != null && (categoryTitle.contains("Corean") || categoryTitle.contains("K-Drama"))) || (kind != null && kind.contains("kr"));
-                            boolean isLatin = (categoryTitle != null && categoryTitle.contains("Latin")) || (kind != null && (kind.contains("mx") || kind.contains("latin")));
+                            boolean isTurkish = (categoryTitle != null && categoryTitle.contains("Turcas"))
+                                    || (kind != null && kind.contains("tr"));
+                            boolean isKorean = (categoryTitle != null
+                                    && (categoryTitle.contains("Corean") || categoryTitle.contains("K-Drama")))
+                                    || (kind != null && kind.contains("kr"));
+                            boolean isLatin = (categoryTitle != null && categoryTitle.contains("Latin"))
+                                    || (kind != null && (kind.contains("mx") || kind.contains("latin")));
 
                             if (res != null && !res.entries.isEmpty()) {
                                 for (CatalogData.Entry e : res.entries) {
-                                    if (isTitleFlaggedIncorrect(e.title)) continue;
-                                    if (isTurkish && isNonTurkishTitle(e.title)) continue;
+                                    if (isTitleFlaggedIncorrect(e.title))
+                                        continue;
+                                    if (isTurkish && isNonTurkishTitle(e.title))
+                                        continue;
                                     newItems.add(new PosterItem(
                                             e.title,
                                             e.year > 0 ? e.year : 2026,
@@ -5158,36 +5247,62 @@ public class MainActivity extends Activity {
                                 nextAvailable[0] = res.next || res.entries.size() >= 12;
                             }
 
-                            // Si se agotaron los items del proveedor o para enriquecer el catálogo, consultar TMDB Discovery
+                            // Si se agotaron los items del proveedor o para enriquecer el catálogo,
+                            // consultar TMDB Discovery
                             if (newItems.size() < 12 || pageToLoad >= 2) {
                                 try {
                                     String tmdbKey = RatingEngine.getTmdbKey();
                                     int tmdbPage = Math.max(1, pageToLoad);
                                     String tmdbUrl = null;
-                                    boolean tmdbIsSeries = "serie".equals(kind) || (categoryTitle != null && (categoryTitle.contains("Series") || categoryTitle.contains("Novelas") || categoryTitle.contains("Dramas")));
+                                    boolean tmdbIsSeries = "serie".equals(kind) || (categoryTitle != null
+                                            && (categoryTitle.contains("Series") || categoryTitle.contains("Novelas")
+                                                    || categoryTitle.contains("Dramas")));
 
                                     if (isTurkish) {
-                                        tmdbUrl = "https://api.themoviedb.org/3/discover/tv?api_key=" + tmdbKey + "&with_origin_country=TR&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
+                                        tmdbUrl = "https://api.themoviedb.org/3/discover/tv?api_key=" + tmdbKey
+                                                + "&with_origin_country=TR&language=es-MX&sort_by=popularity.desc&page="
+                                                + tmdbPage;
                                         tmdbIsSeries = true;
                                     } else if (isKorean) {
-                                        tmdbUrl = "https://api.themoviedb.org/3/discover/" + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey + "&with_origin_country=KR&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
+                                        tmdbUrl = "https://api.themoviedb.org/3/discover/"
+                                                + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey
+                                                + "&with_origin_country=KR&language=es-MX&sort_by=popularity.desc&page="
+                                                + tmdbPage;
                                     } else if (isLatin) {
-                                        tmdbUrl = "https://api.themoviedb.org/3/discover/" + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey + "&with_origin_country=MX|CO|AR&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
+                                        tmdbUrl = "https://api.themoviedb.org/3/discover/"
+                                                + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey
+                                                + "&with_origin_country=MX|CO|AR&language=es-MX&sort_by=popularity.desc&page="
+                                                + tmdbPage;
                                     } else if (kind != null && kind.startsWith("genre:")) {
                                         String gSlug = kind.substring(6).toLowerCase();
                                         int gId = 0;
-                                        if (gSlug.contains("accion")) gId = 28;
-                                        else if (gSlug.contains("terror")) gId = 27;
-                                        else if (gSlug.contains("ciencia") || gSlug.contains("scifi")) gId = 878;
-                                        else if (gSlug.contains("comedia")) gId = 35;
-                                        else if (gSlug.contains("romance")) gId = 10749;
-                                        else if (gSlug.contains("animacion") || gSlug.contains("anime")) gId = 16;
-                                        else if (gSlug.contains("documental")) gId = 99;
+                                        if (gSlug.contains("accion"))
+                                            gId = 28;
+                                        else if (gSlug.contains("terror"))
+                                            gId = 27;
+                                        else if (gSlug.contains("ciencia") || gSlug.contains("scifi"))
+                                            gId = 878;
+                                        else if (gSlug.contains("comedia"))
+                                            gId = 35;
+                                        else if (gSlug.contains("romance"))
+                                            gId = 10749;
+                                        else if (gSlug.contains("animacion") || gSlug.contains("anime"))
+                                            gId = 16;
+                                        else if (gSlug.contains("documental"))
+                                            gId = 99;
                                         if (gId > 0) {
-                                            tmdbUrl = "https://api.themoviedb.org/3/discover/movie?api_key=" + tmdbKey + "&with_genres=" + gId + "&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
+                                            tmdbUrl = "https://api.themoviedb.org/3/discover/movie?api_key=" + tmdbKey
+                                                    + "&with_genres=" + gId
+                                                    + "&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
                                         }
-                                    } else if (categoryTitle != null && (categoryTitle.contains("2026") || categoryTitle.contains("Estrenos"))) {
-                                        tmdbUrl = "https://api.themoviedb.org/3/discover/" + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey + "&language=es-MX&sort_by=popularity.desc&" + (tmdbIsSeries ? "first_air_date.gte=2024-01-01" : "primary_release_date.gte=2024-01-01") + "&page=" + tmdbPage;
+                                    } else if (categoryTitle != null
+                                            && (categoryTitle.contains("2026") || categoryTitle.contains("Estrenos"))) {
+                                        tmdbUrl = "https://api.themoviedb.org/3/discover/"
+                                                + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey
+                                                + "&language=es-MX&sort_by=popularity.desc&"
+                                                + (tmdbIsSeries ? "first_air_date.gte=2024-01-01"
+                                                        : "primary_release_date.gte=2024-01-01")
+                                                + "&page=" + tmdbPage;
                                     }
 
                                     if (tmdbUrl != null) {
@@ -5196,35 +5311,51 @@ public class MainActivity extends Activity {
                                         tConn.setConnectTimeout(8000);
                                         tConn.setReadTimeout(10000);
                                         if (tConn.getResponseCode() == 200) {
-                                            BufferedReader tbr = new BufferedReader(new InputStreamReader(tConn.getInputStream(), "UTF-8"));
+                                            BufferedReader tbr = new BufferedReader(
+                                                    new InputStreamReader(tConn.getInputStream(), "UTF-8"));
                                             StringBuilder tsb = new StringBuilder();
                                             String tline;
-                                            while ((tline = tbr.readLine()) != null) tsb.append(tline);
+                                            while ((tline = tbr.readLine()) != null)
+                                                tsb.append(tline);
                                             tbr.close();
                                             JSONObject tj = new JSONObject(tsb.toString());
                                             JSONArray tarr = tj.optJSONArray("results");
                                             if (tarr != null) {
                                                 for (int ti = 0; ti < tarr.length(); ti++) {
                                                     JSONObject to = tarr.optJSONObject(ti);
-                                                    if (to == null) continue;
+                                                    if (to == null)
+                                                        continue;
                                                     String tTitle = to.optString("title", to.optString("name", ""));
-                                                    if (tTitle.isEmpty()) continue;
-                                                    if (isTitleFlaggedIncorrect(tTitle)) continue;
-                                                    if (isTurkish && isNonTurkishTitle(tTitle)) continue;
+                                                    if (tTitle.isEmpty())
+                                                        continue;
+                                                    if (isTitleFlaggedIncorrect(tTitle))
+                                                        continue;
+                                                    if (isTurkish && isNonTurkishTitle(tTitle))
+                                                        continue;
                                                     String posterPath = to.optString("poster_path", "");
-                                                    String pUrl = posterPath.startsWith("/") ? "https://image.tmdb.org/t/p/w342" + posterPath : "";
+                                                    String pUrl = posterPath.startsWith("/")
+                                                            ? "https://image.tmdb.org/t/p/w342" + posterPath
+                                                            : "";
                                                     int tYear = 0;
-                                                    String dateStr = to.optString("release_date", to.optString("first_air_date", ""));
+                                                    String dateStr = to.optString("release_date",
+                                                            to.optString("first_air_date", ""));
                                                     if (dateStr.length() >= 4) {
-                                                        try { tYear = Integer.parseInt(dateStr.substring(0, 4)); } catch (Exception ignored) {}
+                                                        try {
+                                                            tYear = Integer.parseInt(dateStr.substring(0, 4));
+                                                        } catch (Exception ignored) {
+                                                        }
                                                     }
                                                     // Evitar duplicados
                                                     boolean dup = false;
                                                     for (PosterItem existing : newItems) {
-                                                        if (existing.title.equalsIgnoreCase(tTitle)) { dup = true; break; }
+                                                        if (existing.title.equalsIgnoreCase(tTitle)) {
+                                                            dup = true;
+                                                            break;
+                                                        }
                                                     }
                                                     if (!dup) {
-                                                        newItems.add(new PosterItem(tTitle, tYear > 0 ? tYear : 2024, tmdbIsSeries, pUrl, "CineHax", tTitle, null));
+                                                        newItems.add(new PosterItem(tTitle, tYear > 0 ? tYear : 2024,
+                                                                tmdbIsSeries, pUrl, "CineHax", tTitle, null));
                                                     }
                                                 }
                                                 int totalPages = tj.optInt("total_pages", 1);
@@ -5232,7 +5363,8 @@ public class MainActivity extends Activity {
                                             }
                                         }
                                     }
-                                } catch (Exception ignored) {}
+                                } catch (Exception ignored) {
+                                }
                             }
                         }
                         runOnUiThread(() -> {
@@ -5267,7 +5399,8 @@ public class MainActivity extends Activity {
                                 gridScroll.post(() -> {
                                     gridScroll.scrollTo(0, returnGridScrollY);
                                     if (returnGridLastClickedTitle != null && !returnGridLastClickedTitle.isEmpty()) {
-                                        android.view.View target = grid.findViewWithTag("grid_card_" + returnGridLastClickedTitle);
+                                        android.view.View target = grid
+                                                .findViewWithTag("grid_card_" + returnGridLastClickedTitle);
                                         if (target != null) {
                                             target.requestFocus();
                                         }
@@ -5372,7 +5505,8 @@ public class MainActivity extends Activity {
             meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s%s", rInfo.score, rInfo.source, initYStr), 11,
                     Color.rgb(245, 197, 66));
         } else {
-            meta = text(initYear > 1900 ? "Sin calificación" + initYStr : "Sin calificación", 11, Color.rgb(170, 180, 195));
+            meta = text(initYear > 1900 ? "Sin calificación" + initYStr : "Sin calificación", 11,
+                    Color.rgb(170, 180, 195));
             RatingEngine.resolveRatingAsync(item.title, item.year, item.isSeries, item.rawEntry, this, r -> {
                 if (r != null) {
                     int ry = initYear > 1900 ? initYear : r.year;
@@ -5561,8 +5695,8 @@ public class MainActivity extends Activity {
                 || t.contains("mision imposible") || t.contains("mission impossible");
     }
 
-    private static final java.util.concurrent.ExecutorService ROW_LOADER_EXECUTOR =
-            java.util.concurrent.Executors.newFixedThreadPool(3, r -> {
+    private static final java.util.concurrent.ExecutorService ROW_LOADER_EXECUTOR = java.util.concurrent.Executors
+            .newFixedThreadPool(3, r -> {
                 Thread t = new Thread(r, "leotv-row-loader");
                 t.setDaemon(true);
                 t.setPriority(Thread.NORM_PRIORITY - 1);
@@ -5570,19 +5704,23 @@ public class MainActivity extends Activity {
             });
 
     public boolean isTitleFlaggedIncorrect(String title) {
-        if (title == null || title.trim().isEmpty()) return false;
+        if (title == null || title.trim().isEmpty())
+            return false;
         try {
-            android.content.SharedPreferences sp = getSharedPreferences("flagged_categories", android.content.Context.MODE_PRIVATE);
+            android.content.SharedPreferences sp = getSharedPreferences("flagged_categories",
+                    android.content.Context.MODE_PRIVATE);
             java.util.Set<String> flagged = sp.getStringSet("flagged_titles", null);
             if (flagged != null && flagged.contains(title.trim().toLowerCase(java.util.Locale.ROOT))) {
                 return true;
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         return false;
     }
 
     public static boolean isNonTurkishTitle(String title) {
-        if (title == null) return false;
+        if (title == null)
+            return false;
         String t = title.toLowerCase(java.util.Locale.ROOT);
         return t.contains("hitman")
                 || t.contains("scorpion")
@@ -5600,7 +5738,8 @@ public class MainActivity extends Activity {
         if (rail == null || live == null || live.isEmpty())
             return;
         android.widget.HorizontalScrollView scroller = (rail.getParent() instanceof android.widget.HorizontalScrollView)
-                ? (android.widget.HorizontalScrollView) rail.getParent() : null;
+                ? (android.widget.HorizontalScrollView) rail.getParent()
+                : null;
         int prevScrollX = scroller != null ? scroller.getScrollX() : 0;
         boolean hadFocus = rail.hasFocus();
         int focusedIndex = -1;
@@ -5667,7 +5806,8 @@ public class MainActivity extends Activity {
             int offset, boolean isPrimaryRow,
             String categoryTitle, String carouselId) {
         final int gen = homeGeneration;
-        final String rowCacheKey = providerName + "|" + kind + "|" + query + "|" + pageNum + "|" + offset + "|" + carouselId;
+        final String rowCacheKey = providerName + "|" + kind + "|" + query + "|" + pageNum + "|" + offset + "|"
+                + carouselId;
         Long cachedTs = LIVE_ROW_CACHE_TIME.get(rowCacheKey);
         java.util.List<PosterItem> cachedList = LIVE_ROW_CACHE.get(rowCacheKey);
         if (cachedList != null && !cachedList.isEmpty() && cachedTs != null
@@ -5679,24 +5819,29 @@ public class MainActivity extends Activity {
         if ("YouTube+".equals(providerName) || "live_music".equals(carouselId)) {
             ROW_LOADER_EXECUTOR.execute(() -> {
                 try {
-                    String q = (query != null && !query.trim().isEmpty()) ? query : "concierto completo recital en vivo hd";
+                    String q = (query != null && !query.trim().isEmpty()) ? query
+                            : "concierto completo recital en vivo hd";
                     java.util.List<CatalogData.Entry> results = YouTubeEngine.search(q);
                     if (results != null && !results.isEmpty()) {
                         java.util.List<PosterItem> live = new java.util.ArrayList<>();
                         for (int i = offset; i < results.size() && live.size() < 14; i++) {
                             CatalogData.Entry e = results.get(i);
-                            live.add(new PosterItem(e.title, e.year > 0 ? e.year : 2024, false, e.poster, "YouTube+", e.title, e));
+                            live.add(new PosterItem(e.title, e.year > 0 ? e.year : 2024, false, e.poster, "YouTube+",
+                                    e.title, e));
                         }
                         if (!live.isEmpty()) {
                             LIVE_ROW_CACHE.put(rowCacheKey, live);
                             LIVE_ROW_CACHE_TIME.put(rowCacheKey, System.currentTimeMillis());
                             runOnUiThread(() -> {
-                                if (!page.equals("home") || gen != homeGeneration || isDestroyed()) return;
-                                applyLiveItemsToRail(rail, live, "YouTube+", kind, query, isPrimaryRow, categoryTitle, carouselId);
+                                if (!page.equals("home") || gen != homeGeneration || isDestroyed())
+                                    return;
+                                applyLiveItemsToRail(rail, live, "YouTube+", kind, query, isPrimaryRow, categoryTitle,
+                                        carouselId);
                             });
                         }
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
             });
             return;
         }
@@ -5713,12 +5858,15 @@ public class MainActivity extends Activity {
                     return;
                 java.util.List<PosterItem> live = new java.util.ArrayList<>();
                 boolean is2026Rail = "movies2026".equals(carouselId) || "series2026".equals(carouselId)
-                        || (categoryTitle != null && (categoryTitle.contains("2026") || categoryTitle.contains("Estrenos")));
+                        || (categoryTitle != null
+                                && (categoryTitle.contains("2026") || categoryTitle.contains("Estrenos")));
                 for (int i = offset; i < res.entries.size() && live.size() < 14; i++) {
                     CatalogData.Entry e = res.entries.get(i);
-                    if (isTitleFlaggedIncorrect(e.title)) continue;
+                    if (isTitleFlaggedIncorrect(e.title))
+                        continue;
                     if ("country:tr".equals(kind) || (categoryTitle != null && categoryTitle.contains("Turcas"))) {
-                        if (isNonTurkishTitle(e.title)) continue;
+                        if (isNonTurkishTitle(e.title))
+                            continue;
                     }
                     boolean isAnimeRow = "LatAnime".equals(providerName) || "TioAnime".equals(providerName)
                             || "JKAnime".equals(providerName) || "anime".equals(kind)
@@ -5773,7 +5921,8 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (!page.equals("home") || gen != homeGeneration || isDestroyed())
                         return;
-                    applyLiveItemsToRail(rail, live, providerName, kind, query, isPrimaryRow, categoryTitle, carouselId);
+                    applyLiveItemsToRail(rail, live, providerName, kind, query, isPrimaryRow, categoryTitle,
+                            carouselId);
                 });
             } catch (Exception ignored) {
             }
@@ -6254,19 +6403,23 @@ public class MainActivity extends Activity {
                 new PosterItem("Gladiador II", 2024, false,
                         "https://image.tmdb.org/t/p/w500/fbcs5AxrdXwyj1b8bGGMgC9kXrM.jpg", prov, "Gladiador II", null),
                 new PosterItem("Deadpool & Wolverine", 2024, false,
-                        "https://image.tmdb.org/t/p/w500/6aY3OzCIdxoBMYdiH5s17rWFFFA.jpg", prov, "Deadpool & Wolverine", null),
+                        "https://image.tmdb.org/t/p/w500/6aY3OzCIdxoBMYdiH5s17rWFFFA.jpg", prov, "Deadpool & Wolverine",
+                        null),
                 new PosterItem("IntensaMente 2", 2024, false,
-                        "https://image.tmdb.org/t/p/w500/4HEJdpcmTGm3BWWic31G4aCnuC6.jpg", prov, "IntensaMente 2", null),
+                        "https://image.tmdb.org/t/p/w500/4HEJdpcmTGm3BWWic31G4aCnuC6.jpg", prov, "IntensaMente 2",
+                        null),
                 new PosterItem("Alien: Romulus", 2024, false,
                         "https://image.tmdb.org/t/p/w500/8PYqGSd8MOm5ce8io4qNSAiSExW.jpg", prov, "Alien Romulus", null),
                 new PosterItem("Duna: Parte dos", 2024, false,
-                        "https://image.tmdb.org/t/p/w500/6o5cJjA4srfvU52UKWaqPUuPPgl.jpg", prov, "Duna: Parte dos", null),
+                        "https://image.tmdb.org/t/p/w500/6o5cJjA4srfvU52UKWaqPUuPPgl.jpg", prov, "Duna: Parte dos",
+                        null),
                 new PosterItem("Moana 2", 2024, false,
                         "https://image.tmdb.org/t/p/w500/mLAGAFUrRw9pphjnbnhtG1hASSN.jpg", prov, "Moana 2", null),
                 new PosterItem("Wicked", 2024, false,
                         "https://image.tmdb.org/t/p/w500/hDQXqvmmikekQ15uxhisBDwEA63.jpg", prov, "Wicked", null),
                 new PosterItem("Los Juegos del Hambre: Amanecer en la cosecha", 2026, false,
-                        "https://image.tmdb.org/t/p/w500/8K4lZ5oepk3kArMWfQuqSegxSRe.jpg", prov, "Juegos del Hambre", null),
+                        "https://image.tmdb.org/t/p/w500/8K4lZ5oepk3kArMWfQuqSegxSRe.jpg", prov, "Juegos del Hambre",
+                        null),
                 new PosterItem("Spider-Man: Un nuevo día", 2026, false,
                         "https://image.tmdb.org/t/p/w500/fBFjaDWfNslvrs6bJjknmG27wOS.jpg", prov, "Spider-Man", null),
                 new PosterItem("Avengers: Doomsday", 2026, false,
@@ -6284,7 +6437,8 @@ public class MainActivity extends Activity {
                 new PosterItem("El juego del calamar", 2024, true,
                         "https://image.tmdb.org/t/p/w500/xx3Zurg2mVep7UhXAjeYuetOvsB.jpg", prov, "Calamar", null),
                 new PosterItem("La casa del dragón", 2024, true,
-                        "https://image.tmdb.org/t/p/w500/szyVpg9K3LL5s8VFAGkXzlxgZUk.jpg", prov, "Casa del dragon", null),
+                        "https://image.tmdb.org/t/p/w500/szyVpg9K3LL5s8VFAGkXzlxgZUk.jpg", prov, "Casa del dragon",
+                        null),
                 new PosterItem("The Last of Us", 2025, true,
                         "https://image.tmdb.org/t/p/w500/tNQWO6cNzQYCyvw36mUcAQQyf5F.jpg", prov, "Last of Us", null),
                 new PosterItem("Severance", 2025, true,
@@ -6292,7 +6446,8 @@ public class MainActivity extends Activity {
                 new PosterItem("Dexter: Resurrección", 2025, true,
                         "https://image.tmdb.org/t/p/w500/9g3aBbdil24htceqmx7xLdFISOj.jpg", prov, "Dexter", null),
                 new PosterItem("Solo Leveling", 2024, true,
-                        "https://image.tmdb.org/t/p/w500/eCD7WS9h4lCT8N4Xavc9u8R1IGk.jpg", prov, "Solo Leveling", null));
+                        "https://image.tmdb.org/t/p/w500/eCD7WS9h4lCT8N4Xavc9u8R1IGk.jpg", prov, "Solo Leveling",
+                        null));
     }
 
     private java.util.List<PosterItem> defaultAction2026(String prov) {
@@ -6704,7 +6859,8 @@ public class MainActivity extends Activity {
         bLp.setMargins(dp(6), dp(8), dp(18), dp(16));
         bannerCard.setLayoutParams(bLp);
 
-        // 1. Imagen de Fondo Panorámica con capa ambiental y ajuste sin cortes (estilo Vyse TV)
+        // 1. Imagen de Fondo Panorámica con capa ambiental y ajuste sin cortes (estilo
+        // Vyse TV)
         final ImageView heroBgImg = new ImageView(this);
         heroBgImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
         heroBgImg.setAlpha(0.28f);
@@ -6715,12 +6871,13 @@ public class MainActivity extends Activity {
         android.widget.FrameLayout.LayoutParams hiLp = new android.widget.FrameLayout.LayoutParams(-1, -1, Gravity.END);
         bannerCard.addView(heroImg, hiLp);
 
-        // 2. Degradado horizontal cinematográfico (más oscuro a la izquierda para el texto)
+        // 2. Degradado horizontal cinematográfico (más oscuro a la izquierda para el
+        // texto)
         View gradLeft = new View(this);
         GradientDrawable gLeftDrawable = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[] { Color.argb(245, 14, 18, 26), Color.argb(205, 14, 18, 26), Color.argb(90, 14, 18, 26), Color.TRANSPARENT }
-        );
+                new int[] { Color.argb(245, 14, 18, 26), Color.argb(205, 14, 18, 26), Color.argb(90, 14, 18, 26),
+                        Color.TRANSPARENT });
         gradLeft.setBackground(gLeftDrawable);
         bannerCard.addView(gradLeft, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
@@ -6728,8 +6885,7 @@ public class MainActivity extends Activity {
         View gradBottom = new View(this);
         GradientDrawable gBottomDrawable = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] { Color.TRANSPARENT, Color.argb(190, 14, 18, 26), Color.argb(255, 14, 18, 26) }
-        );
+                new int[] { Color.TRANSPARENT, Color.argb(190, 14, 18, 26), Color.argb(255, 14, 18, 26) });
         gradBottom.setBackground(gBottomDrawable);
         bannerCard.addView(gradBottom, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
@@ -6739,8 +6895,7 @@ public class MainActivity extends Activity {
         infoCol.setGravity(Gravity.CENTER_VERTICAL);
         infoCol.setPadding(dp(28), dp(18), dp(28), dp(24));
         android.widget.FrameLayout.LayoutParams infoLp = new android.widget.FrameLayout.LayoutParams(
-                dp(480), -1, Gravity.START | Gravity.CENTER_VERTICAL
-        );
+                dp(480), -1, Gravity.START | Gravity.CENTER_VERTICAL);
         bannerCard.addView(infoCol, infoLp);
 
         TextView badge = text("★  DESTACADO EN LEO TV", 12, Color.rgb(245, 197, 66));
@@ -6820,8 +6975,7 @@ public class MainActivity extends Activity {
         dotsRow.setOrientation(LinearLayout.HORIZONTAL);
         dotsRow.setGravity(Gravity.CENTER);
         android.widget.FrameLayout.LayoutParams dotsLp = new android.widget.FrameLayout.LayoutParams(
-                -2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
-        );
+                -2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         dotsLp.setMargins(0, 0, 0, dp(14));
         bannerCard.addView(dotsRow, dotsLp);
 
@@ -7725,7 +7879,8 @@ public class MainActivity extends Activity {
                             currentPlayingSeason = rp.season;
                             currentPlayingEpisode = rp.episode;
                             VideoProvider targetVp = VideoProviders.find(rp.provider);
-                            if (targetVp == null) targetVp = VideoProviders.find("CineHax");
+                            if (targetVp == null)
+                                targetVp = VideoProviders.find("CineHax");
                             if (targetVp != null) {
                                 playProviderTitle(targetVp, entry, rp.season, rp.episode, rp.title);
                             } else {
@@ -7904,7 +8059,8 @@ public class MainActivity extends Activity {
                 PlaybackEngine.HistoryEpisodeRecord latest = g.episodes.get(0);
                 String summary;
                 if (latest.season > 0 && latest.episode > 0) {
-                    summary = "📺 " + g.episodes.size() + (g.episodes.size() == 1 ? " capítulo visto" : " capítulos vistos")
+                    summary = "📺 " + g.episodes.size()
+                            + (g.episodes.size() == 1 ? " capítulo visto" : " capítulos vistos")
                             + "  ·  Último: T" + latest.season + " E" + latest.episode;
                 } else {
                     summary = "🎬 Película  ·  " + (latest.completed ? "✓ Vista completa" : "En progreso");
@@ -8037,7 +8193,8 @@ public class MainActivity extends Activity {
                 jo.put("year", g.year);
                 jo.put("poster", g.poster);
                 openEntryDetail(new CatalogData.Entry(jo, g.lastProvider));
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         });
         LinearLayout.LayoutParams oblp = new LinearLayout.LayoutParams(-2, dp(36));
         oblp.setMargins(dp(10), 0, 0, 0);
@@ -8096,7 +8253,8 @@ public class MainActivity extends Activity {
 
             String statusStr = rec.completed ? "✓ Visto completo"
                     : (rec.positionMs > 0 && rec.durationMs > 0
-                            ? ("⏱ " + PlaybackEngine.formatTime(rec.positionMs) + " / " + PlaybackEngine.formatTime(rec.durationMs))
+                            ? ("⏱ " + PlaybackEngine.formatTime(rec.positionMs) + " / "
+                                    + PlaybackEngine.formatTime(rec.durationMs))
                             : "▶ Reproducido");
             String timeStr = PlaybackEngine.formatPlayedAt(rec.watchedAt);
             String detailLine = "🌐 Servidor: " + rec.provider + "   ·   " + statusStr
@@ -8133,7 +8291,8 @@ public class MainActivity extends Activity {
                         currentPlayingSeason = rec.season;
                         currentPlayingEpisode = rec.episode;
                         VideoProvider targetVp = VideoProviders.find(rec.provider);
-                        if (targetVp == null) targetVp = VideoProviders.find("CineHax");
+                        if (targetVp == null)
+                            targetVp = VideoProviders.find("CineHax");
                         if (targetVp != null) {
                             playProviderTitle(targetVp, entry, rec.season, rec.episode, rec.episodeTitle);
                         } else {
@@ -8199,7 +8358,9 @@ public class MainActivity extends Activity {
 
         main.addView(headerRow);
 
-        TextView subtitle = text("Reproduce tus contenidos descargados sin conexión a internet desde tu almacenamiento interno o USB.", 14, Color.rgb(168, 178, 195));
+        TextView subtitle = text(
+                "Reproduce tus contenidos descargados sin conexión a internet desde tu almacenamiento interno o USB.",
+                14, Color.rgb(168, 178, 195));
         subtitle.setPadding(0, dp(6), 0, dp(18));
         main.addView(subtitle);
 
@@ -8226,7 +8387,9 @@ public class MainActivity extends Activity {
             msg.setPadding(0, dp(14), 0, dp(6));
             emptyBox.addView(msg);
 
-            TextView sub = text("Los videos que descargues desde las opciones de reproducción o almacenes en tu carpeta Downloads/LeoTV aparecerán aquí para verlos sin internet.", 14, Color.rgb(168, 178, 195));
+            TextView sub = text(
+                    "Los videos que descargues desde las opciones de reproducción o almacenes en tu carpeta Downloads/LeoTV aparecerán aquí para verlos sin internet.",
+                    14, Color.rgb(168, 178, 195));
             sub.setGravity(Gravity.CENTER);
             emptyBox.addView(sub);
 
@@ -8257,7 +8420,8 @@ public class MainActivity extends Activity {
                 titleTv.setTypeface(null, Typeface.BOLD);
                 col.addView(titleTv);
 
-                TextView infoTv = text("Tamaño: " + it.formattedSize() + "  ·  Archivo: " + it.file.getName(), 12, Color.rgb(160, 175, 200));
+                TextView infoTv = text("Tamaño: " + it.formattedSize() + "  ·  Archivo: " + it.file.getName(), 12,
+                        Color.rgb(160, 175, 200));
                 infoTv.setPadding(0, dp(3), 0, 0);
                 col.addView(infoTv);
 
@@ -8380,13 +8544,15 @@ public class MainActivity extends Activity {
             } else if (which == 7) {
                 if (ParentalControlEngine.isParentalLocked(this)) {
                     showParentalPinDialog(() -> {
-                        Toast.makeText(this, "Control parental desbloqueado (+18 visible en la barra)", Toast.LENGTH_SHORT)
+                        Toast.makeText(this, "Control parental desbloqueado (+18 visible en la barra)",
+                                Toast.LENGTH_SHORT)
                                 .show();
                         home();
                     });
                 } else {
                     ParentalControlEngine.lockSession();
-                    Toast.makeText(this, "Control parental bloqueado (+18 ocultado de la barra)", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Control parental bloqueado (+18 ocultado de la barra)", Toast.LENGTH_SHORT)
+                            .show();
                     if ("adults".equals(activeTab)) {
                         activeTab = "all";
                     }
@@ -8419,7 +8585,8 @@ public class MainActivity extends Activity {
         titleTv.setTypeface(null, Typeface.BOLD);
         root.addView(titleTv);
 
-        TextView subTv = text("Ajustá el estilo visual con vista previa en vivo. Se aplica automáticamente al reproductor.", 12,
+        TextView subTv = text(
+                "Ajustá el estilo visual con vista previa en vivo. Se aplica automáticamente al reproductor.", 12,
                 Color.rgb(165, 180, 205));
         subTv.setPadding(0, dp(4), 0, dp(14));
         root.addView(subTv);
@@ -8446,7 +8613,8 @@ public class MainActivity extends Activity {
         final int[] sizes = new int[] { 18, 22, 26, 32, 40 };
         final String[] langs = new String[] { "es", "en", "pt", "off" };
         final String[] langLabels = new String[] { "Español", "Inglés", "Portugués", "Desactivados" };
-        final int[] colors = new int[] { Color.WHITE, Color.rgb(255, 220, 60), Color.rgb(110, 235, 255), Color.rgb(130, 250, 150) };
+        final int[] colors = new int[] { Color.WHITE, Color.rgb(255, 220, 60), Color.rgb(110, 235, 255),
+                Color.rgb(130, 250, 150) };
         final String[] colorLabels = new String[] { "Blanco", "Amarillo Cine", "Cian", "Verde" };
         final String[] bgLabels = new String[] { "Fondo semitransparente", "Fondo negro sólido", "Sin fondo (borde)" };
 
@@ -8472,13 +8640,17 @@ public class MainActivity extends Activity {
             }
 
             int langIdx = 0;
-            for (int i = 0; i < langs.length; i++) if (langs[i].equals(style.defaultLang)) langIdx = i;
+            for (int i = 0; i < langs.length; i++)
+                if (langs[i].equals(style.defaultLang))
+                    langIdx = i;
             langBtn.setText("🌐  Idioma por defecto:  " + langLabels[langIdx]);
             sizeBtn.setText("🔠  Tamaño de letra:  " + style.textSizeSp + " px  (tocar para cambiar)");
             boldBtn.setText("🅱️  Negrita:  " + (style.bold ? "ACTIVADA" : "Desactivada"));
             italicBtn.setText("𝘐   Cursiva:  " + (style.italic ? "ACTIVADA" : "Desactivada"));
             int colIdx = 0;
-            for (int i = 0; i < colors.length; i++) if (colors[i] == style.textColor) colIdx = i;
+            for (int i = 0; i < colors.length; i++)
+                if (colors[i] == style.textColor)
+                    colIdx = i;
             colorBtn.setText("🎨  Color del texto:  " + colorLabels[colIdx]);
             int bgIdx = Math.max(0, Math.min(style.bgMode, bgLabels.length - 1));
             bgBtn.setText("⬛  Estilo de fondo:  " + bgLabels[bgIdx]);
@@ -8516,13 +8688,17 @@ public class MainActivity extends Activity {
 
         langBtn.setOnClickListener(v -> {
             int idx = 0;
-            for (int i = 0; i < langs.length; i++) if (langs[i].equals(style.defaultLang)) idx = i;
+            for (int i = 0; i < langs.length; i++)
+                if (langs[i].equals(style.defaultLang))
+                    idx = i;
             style.defaultLang = langs[(idx + 1) % langs.length];
             refreshPreview.run();
         });
         sizeBtn.setOnClickListener(v -> {
             int idx = 1;
-            for (int i = 0; i < sizes.length; i++) if (sizes[i] == style.textSizeSp) idx = i;
+            for (int i = 0; i < sizes.length; i++)
+                if (sizes[i] == style.textSizeSp)
+                    idx = i;
             style.textSizeSp = sizes[(idx + 1) % sizes.length];
             refreshPreview.run();
         });
@@ -8536,7 +8712,9 @@ public class MainActivity extends Activity {
         });
         colorBtn.setOnClickListener(v -> {
             int idx = 0;
-            for (int i = 0; i < colors.length; i++) if (colors[i] == style.textColor) idx = i;
+            for (int i = 0; i < colors.length; i++)
+                if (colors[i] == style.textColor)
+                    idx = i;
             style.textColor = colors[(idx + 1) % colors.length];
             refreshPreview.run();
         });
@@ -8560,7 +8738,8 @@ public class MainActivity extends Activity {
             GradientDrawable g = new GradientDrawable();
             g.setColor(f ? Color.rgb(152, 132, 255) : violet);
             g.setCornerRadius(dp(12));
-            if (f) g.setStroke(dp(2), Color.WHITE);
+            if (f)
+                g.setStroke(dp(2), Color.WHITE);
             closeBtn.setBackground(g);
         });
         closeBtn.setOnClickListener(v -> {
@@ -8658,27 +8837,32 @@ public class MainActivity extends Activity {
             try {
                 org.json.JSONObject vip1 = new org.json.JSONObject();
                 vip1.put("name", "🏆 Deportes VIP & DAZN LaLiga (13.800 Ch)");
-                vip1.put("url", "http://31.43.191.125:8080/get.php?username=vip5011768122994&password=95f89d016cbe&type=m3u_plus&output=m3u8");
+                vip1.put("url",
+                        "http://31.43.191.125:8080/get.php?username=vip5011768122994&password=95f89d016cbe&type=m3u_plus&output=m3u8");
                 arr.put(vip1);
 
                 org.json.JSONObject esp1 = new org.json.JSONObject();
                 esp1.put("name", "⚽ España LaLiga & Champions (9.800 Ch)");
-                esp1.put("url", "http://elmatematicoeseljotodejc.neospaxy.top:8080/get.php?username=7741782596139&password=10b6962e94db&type=m3u_plus");
+                esp1.put("url",
+                        "http://elmatematicoeseljotodejc.neospaxy.top:8080/get.php?username=7741782596139&password=10b6962e94db&type=m3u_plus");
                 arr.put(esp1);
 
                 org.json.JSONObject lat1 = new org.json.JSONObject();
                 lat1.put("name", "🍿 Cine, Series & TV Latina (9.800 Ch)");
-                lat1.put("url", "http://dejatedemamadas.neospaxy.top:8080/get.php?username=2071731269309618&password=53fe1f9c7510&type=m3u_plus");
+                lat1.put("url",
+                        "http://dejatedemamadas.neospaxy.top:8080/get.php?username=2071731269309618&password=53fe1f9c7510&type=m3u_plus");
                 arr.put(lat1);
 
                 org.json.JSONObject conmebol1 = new org.json.JSONObject();
                 conmebol1.put("name", "⚽ Sudamérica, Conmebol & Chile (2.200 Ch)");
-                conmebol1.put("url", "http://superxlatino.com:8880/get.php?username=IptvLobito&password=wfvsRxSPThXr&type=m3u_plus");
+                conmebol1.put("url",
+                        "http://superxlatino.com:8880/get.php?username=IptvLobito&password=wfvsRxSPThXr&type=m3u_plus");
                 arr.put(conmebol1);
 
                 org.json.JSONObject usa1 = new org.json.JSONObject();
                 usa1.put("name", "🥊 Eventos PPV & Deportes USA (6.000 Ch)");
-                usa1.put("url", "http://birdkick.xyz:83/get.php?username=Cathyscare53&password=0791425368&type=m3u_plus&output=mpegts");
+                usa1.put("url",
+                        "http://birdkick.xyz:83/get.php?username=Cathyscare53&password=0791425368&type=m3u_plus&output=mpegts");
                 arr.put(usa1);
 
                 if (arr.length() == 5) {
@@ -9021,7 +9205,9 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(MainActivity.this);
                     b.setTitle("🚀 Leo TV · v" + AppUpdater.getCurrentVersionName(MainActivity.this));
-                    b.setMessage("No se pudo conectar con el servidor de actualizaciones en GitHub (" + (msg != null ? msg : "timeout") + ").\n\nVerificá tu conexión o descargá la última versión directamente desde:\nhttps://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV.apk");
+                    b.setMessage("No se pudo conectar con el servidor de actualizaciones en GitHub ("
+                            + (msg != null ? msg : "timeout")
+                            + ").\n\nVerificá tu conexión o descargá la última versión directamente desde:\nhttps://raw.githubusercontent.com/leocanu/Chain-Reaction-Music-Updates/main/leotv/LeoTV.apk");
                     b.setPositiveButton("Aceptar", null);
                     b.show();
                 });
@@ -9418,7 +9604,8 @@ public class MainActivity extends Activity {
                     GradientDrawable g = new GradientDrawable();
                     g.setColor(f ? Color.rgb(129, 107, 245) : Color.rgb(45, 48, 62));
                     g.setCornerRadius(dp(16));
-                    if (f) g.setStroke(dp(2), Color.WHITE);
+                    if (f)
+                        g.setStroke(dp(2), Color.WHITE);
                     sugBtn.setBackground(g);
                     sugBtn.animate().scaleX(f ? 1.05f : 1f).scaleY(f ? 1.05f : 1f).setDuration(120).start();
                 });
@@ -9840,7 +10027,8 @@ public class MainActivity extends Activity {
             }
         };
 
-        // Si ya tenemos en caché esta misma búsqueda, mostrar de inmediato sin reconsultar
+        // Si ya tenemos en caché esta misma búsqueda, mostrar de inmediato sin
+        // reconsultar
         if (lastCachedSearchResult != null
                 && query.equalsIgnoreCase(lastCachedSearchQuery)
                 && globalSearchEnabled == lastCachedSearchGlobal
@@ -10377,20 +10565,25 @@ public class MainActivity extends Activity {
                 custBar.addView(custBtn, new LinearLayout.LayoutParams(-2, dp(40)));
                 body.addView(custBar);
 
-                // 1. Continuar viendo si hay elementos guardados con progreso (agrupado por serie para evitar duplicados de capítulos incompletos)
+                // 1. Continuar viendo si hay elementos guardados con progreso (agrupado por
+                // serie para evitar duplicados de capítulos incompletos)
                 java.util.List<PlaybackEngine.PlaybackProgress> cwList = PlaybackEngine.getContinueWatchingList(this);
                 if (!cwList.isEmpty()) {
                     java.util.List<PosterItem> cwPosters = new java.util.ArrayList<>();
                     java.util.Set<String> seenSeries = new java.util.HashSet<>();
                     for (PlaybackEngine.PlaybackProgress p : cwList) {
                         boolean isSeries = (!"movie".equals(p.kind))
-                                || (p.title != null && (p.title.matches(".*(?:[·\\-–—]\\s*)?(?i)(?:T\\d+|Cap\\.?|Ep\\.?|Temporada).*")
-                                || p.title.matches(".*(?i)T\\d+\\s*E\\d+.*")));
+                                || (p.title != null && (p.title
+                                        .matches(".*(?:[·\\-–—]\\s*)?(?i)(?:T\\d+|Cap\\.?|Ep\\.?|Temporada).*")
+                                        || p.title.matches(".*(?i)T\\d+\\s*E\\d+.*")));
                         String displayTitle = p.title;
                         String baseSeriesTitle = "";
                         if (isSeries) {
-                            baseSeriesTitle = p.title.replaceAll("\\s*(?:[·|\\-|–—]\\s*)?(?i)(?:Temporada|Capítulo|Cap\\.?|Ep\\.?|Season|T\\d+\\s*E\\d+|T\\d+).*", "").trim();
-                            if (baseSeriesTitle.isEmpty()) baseSeriesTitle = p.title;
+                            baseSeriesTitle = p.title.replaceAll(
+                                    "\\s*(?:[·|\\-|–—]\\s*)?(?i)(?:Temporada|Capítulo|Cap\\.?|Ep\\.?|Season|T\\d+\\s*E\\d+|T\\d+).*",
+                                    "").trim();
+                            if (baseSeriesTitle.isEmpty())
+                                baseSeriesTitle = p.title;
                             if (seenSeries.contains(baseSeriesTitle.toLowerCase(java.util.Locale.ROOT))) {
                                 continue; // Ya mostramos la serie agrupada en Continuar viendo
                             }
@@ -10407,7 +10600,8 @@ public class MainActivity extends Activity {
                                 null));
                     }
                     if (!cwPosters.isEmpty()) {
-                        LinearLayout rCw = addPosterRow(body, "▶  Continuar viendo (" + cwPosters.size() + ")", cwPosters,
+                        LinearLayout rCw = addPosterRow(body, "▶  Continuar viendo (" + cwPosters.size() + ")",
+                                cwPosters,
                                 "CineHax", "movie", "", "continue_watching");
                         if (firstRail == null)
                             firstRail = rCw;
@@ -10454,7 +10648,8 @@ public class MainActivity extends Activity {
                         firstRail = rWl;
                 }
 
-                // 3b. Recomendados para vos (basado en historial de reproducción y gustos del usuario)
+                // 3b. Recomendados para vos (basado en historial de reproducción y gustos del
+                // usuario)
                 final LinearLayout recContainer = new LinearLayout(this);
                 recContainer.setOrientation(LinearLayout.VERTICAL);
                 body.addView(recContainer);
@@ -10475,7 +10670,8 @@ public class MainActivity extends Activity {
                             addPosterRow(recContainer, "🎯  Recomendados para vos", recPosters,
                                     "CineHax", "movie", "", "recommended_for_you");
                         }
-                        if (becauseItems != null && !becauseItems.isEmpty() && becauseTitle != null && !becauseTitle.isEmpty() && "home".equals(page)) {
+                        if (becauseItems != null && !becauseItems.isEmpty() && becauseTitle != null
+                                && !becauseTitle.isEmpty() && "home".equals(page)) {
                             java.util.List<PosterItem> becPosters = new java.util.ArrayList<>();
                             for (CatalogData.Entry e : becauseItems) {
                                 becPosters.add(new PosterItem(
@@ -10839,7 +11035,8 @@ public class MainActivity extends Activity {
             if (pageScroll != null && returnScrollY > 0) {
                 pageScroll.scrollTo(0, returnScrollY);
             }
-            // 1. Si volvés de mirar la sinopsis/ficha de un título en un carrusel, restaurar esa fila y tarjeta EXACTA
+            // 1. Si volvés de mirar la sinopsis/ficha de un título en un carrusel,
+            // restaurar esa fila y tarjeta EXACTA
             if (returnHomeCarouselId != null && !returnHomeCarouselId.isEmpty()
                     && returnHomeClickedTitle != null && !returnHomeClickedTitle.isEmpty()) {
                 android.view.View scrollerView = root.findViewWithTag("hscroll_" + returnHomeCarouselId);
@@ -10884,14 +11081,16 @@ public class MainActivity extends Activity {
                 "Riley entra en la adolescencia y el cuartel general de sus emociones recibe a Ansiedad, Envidia, Ennui y Vergüenza en una aventura inolvidable.",
                 "https://image.tmdb.org/t/p/w780/xg27NrXi7VXCGUr7MG75UqLl6Vg.jpg",
                 new PosterItem("Intensamente 2", 2024, false,
-                        "https://image.tmdb.org/t/p/w342/vpnVM9B6NMmQpWeZvzLvDESb2QY.jpg", prov, "Intensamente 2", null)));
+                        "https://image.tmdb.org/t/p/w342/vpnVM9B6NMmQpWeZvzLvDESb2QY.jpg", prov, "Intensamente 2",
+                        null)));
         list.add(new FeaturedHeroItem(
                 "Robot Salvaje",
                 "⭐ 8.4 TMDB  ·  2024  ·  Animación / Aventura  ·  Audio Latino",
                 "Tras un naufragio, el robot Roz aprende a sobrevivir en una isla salvaje y se convierte en la madre adoptiva de un pequeño ganso huérfano.",
                 "https://image.tmdb.org/t/p/w780/4zlOPT9CrtIX05bBIkYxNZsm5zN.jpg",
                 new PosterItem("Robot Salvaje", 2024, false,
-                        "https://image.tmdb.org/t/p/w342/wTnV3PCVW5O92JMrFvvrRcV39RU.jpg", prov, "Robot Salvaje", null)));
+                        "https://image.tmdb.org/t/p/w342/wTnV3PCVW5O92JMrFvvrRcV39RU.jpg", prov, "Robot Salvaje",
+                        null)));
         list.add(new FeaturedHeroItem(
                 "Moana 2",
                 "⭐ 7.1 TMDB  ·  2024  ·  Animación / Aventura  ·  Audio Latino",
@@ -10905,7 +11104,8 @@ public class MainActivity extends Activity {
                 "Gru, Lucy y las niñas dan la bienvenida a Gru Jr. mientras enfrentan a un nuevo supervillano junto a los traviesos Minions.",
                 "https://image.tmdb.org/t/p/w780/lgkPzcOSnTvjeMnuFzozRO5HHw1.jpg",
                 new PosterItem("Mi Villano Favorito 4", 2024, false,
-                        "https://image.tmdb.org/t/p/w342/wWba3TaojhK7NdycRhoQpsG0FaH.jpg", prov, "Mi Villano Favorito 4", null)));
+                        "https://image.tmdb.org/t/p/w342/wWba3TaojhK7NdycRhoQpsG0FaH.jpg", prov,
+                        "Mi Villano Favorito 4", null)));
         return list;
     }
 
@@ -10918,7 +11118,8 @@ public class MainActivity extends Activity {
                 new PosterItem("Gravity Falls", 2012, true,
                         "https://image.tmdb.org/t/p/w342/7j7jK60O4a0r82q2QnO5bXj3p.jpg", prov, "Gravity Falls", null),
                 new PosterItem("Avatar: La Leyenda de Aang", 2005, true,
-                        "https://image.tmdb.org/t/p/w342/cHFZA8Tlv03nKTGXhLOYOLtqoSm.jpg", prov, "Avatar: La Leyenda de Aang", null),
+                        "https://image.tmdb.org/t/p/w342/cHFZA8Tlv03nKTGXhLOYOLtqoSm.jpg", prov,
+                        "Avatar: La Leyenda de Aang", null),
                 new PosterItem("Pokémon", 1997, true,
                         "https://image.tmdb.org/t/p/w342/rOuGm07PxBhEsK9TaGPRQVJQm1X.jpg", prov, "Pokemon", null));
     }
@@ -11244,9 +11445,11 @@ public class MainActivity extends Activity {
                 }
 
                 @Override
-                public void playWithProvider(CatalogData.Entry entry, int season, int episode, String title, String providerName) {
+                public void playWithProvider(CatalogData.Entry entry, int season, int episode, String title,
+                        String providerName) {
                     VideoProvider vp = VideoProviders.find(providerName);
-                    if (vp == null) vp = provider;
+                    if (vp == null)
+                        vp = provider;
                     playProviderTitle(vp, entry, season, episode, title);
                 }
 
@@ -11748,8 +11951,10 @@ public class MainActivity extends Activity {
         }
         if (autoNextDialog != null) {
             try {
-                if (autoNextDialog.isShowing()) autoNextDialog.dismiss();
-            } catch (Exception ignored) {}
+                if (autoNextDialog.isShowing())
+                    autoNextDialog.dismiss();
+            } catch (Exception ignored) {
+            }
             autoNextDialog = null;
         }
         if (nextEpBannerBtn != null) {
@@ -11784,7 +11989,8 @@ public class MainActivity extends Activity {
                 ZappCatalogEngine.resolveTmdbTvId(entry);
             }
 
-            // Intentar (season, episode) y, si vino de auto-siguiente al fin de temporada, intentar automáticamente (season + 1, 1)
+            // Intentar (season, episode) y, si vino de auto-siguiente al fin de temporada,
+            // intentar automáticamente (season + 1, 1)
             int[][] attempts = (allowNextSeasonFallback && !entry.isMovie() && season > 0 && episode > 1)
                     ? new int[][] { { season, episode }, { season + 1, 1 } }
                     : new int[][] { { season, episode } };
@@ -11793,7 +11999,8 @@ public class MainActivity extends Activity {
                 final int trySeason = attempts[aIdx][0];
                 final int tryEpisode = attempts[aIdx][1];
                 if (aIdx == 1) {
-                    runOnUiThread(() -> showPlayerHud("🎉 Fin de Temporada " + season + " · Buscando T" + trySeason + " E1..."));
+                    runOnUiThread(() -> showPlayerHud(
+                            "🎉 Fin de Temporada " + season + " · Buscando T" + trySeason + " E1..."));
                 }
 
                 if (!"Catálogo Global TV".equals(entry.providerName)) {
@@ -11804,48 +12011,60 @@ public class MainActivity extends Activity {
                     }
                 }
                 if (link == null) {
-                    String lowerTitleForAnime = entry.title == null ? "" : entry.title.toLowerCase(java.util.Locale.ROOT);
+                    String lowerTitleForAnime = entry.title == null ? ""
+                            : entry.title.toLowerCase(java.util.Locale.ROOT);
                     String origTitleForAnime = entry.originalTitle == null ? "" : entry.originalTitle;
                     boolean hasJapaneseOrig = origTitleForAnime.matches(".*[\\u3040-\\u30FF\\u4E00-\\u9FFF].*");
                     boolean isAnime = "anime".equalsIgnoreCase(entry.kind) || hasJapaneseOrig
-                        || lowerTitleForAnime.contains("ranma")
-                        || lowerTitleForAnime.contains("dragon ball")
-                        || lowerTitleForAnime.contains("naruto")
-                        || lowerTitleForAnime.contains("one piece")
-                        || lowerTitleForAnime.contains("bleach")
-                        || lowerTitleForAnime.contains("saint seiya")
-                        || lowerTitleForAnime.contains("caballeros")
-                        || lowerTitleForAnime.contains("inuyasha")
-                        || lowerTitleForAnime.contains("sailor moon")
-                        || lowerTitleForAnime.contains("evangelion")
-                        || lowerTitleForAnime.contains("kimetsu")
-                        || lowerTitleForAnime.contains("demon slayer")
-                        || lowerTitleForAnime.contains("jujutsu")
-                        || lowerTitleForAnime.contains("shingeki")
-                        || lowerTitleForAnime.contains("attack on titan")
-                        || lowerTitleForAnime.contains("death note")
-                        || lowerTitleForAnime.contains("fullmetal")
-                        || lowerTitleForAnime.contains("hunter x hunter")
-                        || lowerTitleForAnime.contains("dandadan")
-                        || lowerTitleForAnime.contains("solo leveling")
-                        || lowerTitleForAnime.contains("pokemon")
-                        || lowerTitleForAnime.contains("digimon")
-                        || lowerTitleForAnime.contains("anime");
+                            || lowerTitleForAnime.contains("ranma")
+                            || lowerTitleForAnime.contains("dragon ball")
+                            || lowerTitleForAnime.contains("naruto")
+                            || lowerTitleForAnime.contains("one piece")
+                            || lowerTitleForAnime.contains("bleach")
+                            || lowerTitleForAnime.contains("saint seiya")
+                            || lowerTitleForAnime.contains("caballeros")
+                            || lowerTitleForAnime.contains("inuyasha")
+                            || lowerTitleForAnime.contains("sailor moon")
+                            || lowerTitleForAnime.contains("evangelion")
+                            || lowerTitleForAnime.contains("kimetsu")
+                            || lowerTitleForAnime.contains("demon slayer")
+                            || lowerTitleForAnime.contains("jujutsu")
+                            || lowerTitleForAnime.contains("shingeki")
+                            || lowerTitleForAnime.contains("attack on titan")
+                            || lowerTitleForAnime.contains("death note")
+                            || lowerTitleForAnime.contains("fullmetal")
+                            || lowerTitleForAnime.contains("hunter x hunter")
+                            || lowerTitleForAnime.contains("dandadan")
+                            || lowerTitleForAnime.contains("solo leveling")
+                            || lowerTitleForAnime.contains("pokemon")
+                            || lowerTitleForAnime.contains("digimon")
+                            || lowerTitleForAnime.contains("anime");
                     String[] fallbackProviders = isAnime
-                            ? new String[] { "LatAnime", "TioAnime", "JKAnime", "AnimeAV1", "CineHax", "SoloLatino", "Seriesflix", "Cuevana" }
-                            : new String[] { "CineHax", "SoloLatino", "CineCalidad", "Seriesflix", "Cuevana", "Pelispedia", "Pelisplus", "Moflix", "GoodStream", "LatAnime", "TioAnime", "SeriesMetro", "FlixLatam", "HenaoJara" };
-                    String cleanTitle = entry.title == null ? "" : entry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim();
+                            ? new String[] { "LatAnime", "TioAnime", "JKAnime", "AnimeAV1", "CineHax", "SoloLatino",
+                                    "Seriesflix", "Cuevana" }
+                            : new String[] { "CineHax", "SoloLatino", "CineCalidad", "Seriesflix", "Cuevana",
+                                    "Pelispedia", "Pelisplus", "Moflix", "GoodStream", "LatAnime", "TioAnime",
+                                    "SeriesMetro", "FlixLatam", "HenaoJara" };
+                    String cleanTitle = entry.title == null ? ""
+                            : entry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim();
                     String altTitle = entry.originalTitle == null ? "" : entry.originalTitle.trim();
                     java.util.List<String> queryList = new java.util.ArrayList<>();
-                    if (!cleanTitle.isEmpty()) queryList.add(cleanTitle);
+                    if (!cleanTitle.isEmpty())
+                        queryList.add(cleanTitle);
                     if (cleanTitle.contains("½") || cleanTitle.toLowerCase(java.util.Locale.ROOT).contains("1/2")) {
-                        String spaced = cleanTitle.replace("½", " 1/2").replaceAll("(?i)([a-z])1/2", "$1 1/2").replaceAll("\\s+", " ").trim();
-                        if (!spaced.isEmpty() && !queryList.contains(spaced)) queryList.add(spaced);
-                        String baseNoFrac = cleanTitle.replace("½", "").replace("1/2", "").replaceAll("\\s+", " ").trim();
-                        if (!baseNoFrac.isEmpty() && !queryList.contains(baseNoFrac)) queryList.add(baseNoFrac);
+                        String spaced = cleanTitle.replace("½", " 1/2").replaceAll("(?i)([a-z])1/2", "$1 1/2")
+                                .replaceAll("\\s+", " ").trim();
+                        if (!spaced.isEmpty() && !queryList.contains(spaced))
+                            queryList.add(spaced);
+                        String baseNoFrac = cleanTitle.replace("½", "").replace("1/2", "").replaceAll("\\s+", " ")
+                                .trim();
+                        if (!baseNoFrac.isEmpty() && !queryList.contains(baseNoFrac))
+                            queryList.add(baseNoFrac);
                     }
-                    if (!altTitle.isEmpty() && !queryList.contains(altTitle)) queryList.add(altTitle);
-                    if (cleanTitle.toLowerCase().contains("cuento de la criada") && !queryList.contains("The Handmaid's Tale")) {
+                    if (!altTitle.isEmpty() && !queryList.contains(altTitle))
+                        queryList.add(altTitle);
+                    if (cleanTitle.toLowerCase().contains("cuento de la criada")
+                            && !queryList.contains("The Handmaid's Tale")) {
                         queryList.add("The Handmaid's Tale");
                     }
                     String[] queries = queryList.toArray(new String[0]);
@@ -11865,14 +12084,21 @@ public class MainActivity extends Activity {
                                     }
                                 }
                                 java.util.Collections.sort(matchedCands, (a, b) -> {
-                                    String at = ((a.title != null ? a.title : "") + " " + (a.pageUrl != null ? a.pageUrl : "")).toLowerCase(java.util.Locale.ROOT);
-                                    String bt = ((b.title != null ? b.title : "") + " " + (b.pageUrl != null ? b.pageUrl : "")).toLowerCase(java.util.Locale.ROOT);
-                                    int aAudio = at.contains("latino") ? 0 : ((at.contains("castellano") || at.contains("sub")) ? 2 : 1);
-                                    int bAudio = bt.contains("latino") ? 0 : ((bt.contains("castellano") || bt.contains("sub")) ? 2 : 1);
+                                    String at = ((a.title != null ? a.title : "") + " "
+                                            + (a.pageUrl != null ? a.pageUrl : "")).toLowerCase(java.util.Locale.ROOT);
+                                    String bt = ((b.title != null ? b.title : "") + " "
+                                            + (b.pageUrl != null ? b.pageUrl : "")).toLowerCase(java.util.Locale.ROOT);
+                                    int aAudio = at.contains("latino") ? 0
+                                            : ((at.contains("castellano") || at.contains("sub")) ? 2 : 1);
+                                    int bAudio = bt.contains("latino") ? 0
+                                            : ((bt.contains("castellano") || bt.contains("sub")) ? 2 : 1);
                                     if (entry.year > 0) {
-                                        boolean aYear = (a.year == entry.year) || at.contains(String.valueOf(entry.year));
-                                        boolean bYear = (b.year == entry.year) || bt.contains(String.valueOf(entry.year));
-                                        if (aYear != bYear) return aYear ? -1 : 1;
+                                        boolean aYear = (a.year == entry.year)
+                                                || at.contains(String.valueOf(entry.year));
+                                        boolean bYear = (b.year == entry.year)
+                                                || bt.contains(String.valueOf(entry.year));
+                                        if (aYear != bYear)
+                                            return aYear ? -1 : 1;
                                     }
                                     return Integer.compare(aAudio, bAudio);
                                 });
@@ -11917,7 +12143,8 @@ public class MainActivity extends Activity {
                 if (resolved == null) {
                     showStatus("Aviso: " + message);
                     if (!entry.isMovie()) {
-                        String cleanTarget = entry.title == null ? "" : entry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim();
+                        String cleanTarget = entry.title == null ? ""
+                                : entry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim();
                         String epDesc = "T" + season + " E" + episode;
                         String ytQuery = (!cleanTarget.isEmpty() ? cleanTarget : entry.title) + " " + epDesc;
                         android.app.AlertDialog.Builder ytB = new android.app.AlertDialog.Builder(MainActivity.this);
@@ -11926,13 +12153,16 @@ public class MainActivity extends Activity {
                                 + title + "\n\n"
                                 + "¿Querés buscar este capítulo completo en YouTube+?");
                         ytB.setPositiveButton("Buscar en YouTube+", (d, w) -> {
-                            Toast.makeText(MainActivity.this, "Buscando en YouTube+: " + ytQuery, Toast.LENGTH_SHORT).show();
+                            Toast.makeText(MainActivity.this, "Buscando en YouTube+: " + ytQuery, Toast.LENGTH_SHORT)
+                                    .show();
                             YouTubeEngine.searchAsync(ytQuery, results -> {
                                 if (results != null && !results.isEmpty()) {
                                     CatalogData.Entry firstYt = results.get(0);
-                                    YouTubePlayerActivity.start(MainActivity.this, firstYt.pageUrl, firstYt.title, entry.title);
+                                    YouTubePlayerActivity.start(MainActivity.this, firstYt.pageUrl, firstYt.title,
+                                            entry.title);
                                 } else {
-                                    Toast.makeText(MainActivity.this, "No se hallaron resultados en YouTube+", Toast.LENGTH_SHORT).show();
+                                    Toast.makeText(MainActivity.this, "No se hallaron resultados en YouTube+",
+                                            Toast.LENGTH_SHORT).show();
                                 }
                             });
                         });
@@ -11963,23 +12193,27 @@ public class MainActivity extends Activity {
                 }
             }
             if (link == null) {
-                boolean isAnime = entry.title != null && (
-                    entry.title.toLowerCase().contains("dragon ball") ||
-                    entry.title.toLowerCase().contains("naruto") ||
-                    entry.title.toLowerCase().contains("one piece") ||
-                    entry.title.toLowerCase().contains("bleach") ||
-                    entry.title.toLowerCase().contains("anime") ||
-                    "anime".equalsIgnoreCase(entry.kind)
-                );
+                boolean isAnime = entry.title != null && (entry.title.toLowerCase().contains("dragon ball") ||
+                        entry.title.toLowerCase().contains("naruto") ||
+                        entry.title.toLowerCase().contains("one piece") ||
+                        entry.title.toLowerCase().contains("bleach") ||
+                        entry.title.toLowerCase().contains("anime") ||
+                        "anime".equalsIgnoreCase(entry.kind));
                 String[] fallbackProviders = isAnime
-                        ? new String[] { "LatAnime", "TioAnime", "JKAnime", "CineHax", "SoloLatino", "Seriesflix", "Cuevana" }
-                        : new String[] { "CineHax", "SoloLatino", "CineCalidad", "Seriesflix", "Cuevana", "Pelispedia", "Pelisplus", "Moflix", "GoodStream", "LatAnime", "TioAnime", "SeriesMetro", "FlixLatam", "HenaoJara" };
+                        ? new String[] { "LatAnime", "TioAnime", "JKAnime", "CineHax", "SoloLatino", "Seriesflix",
+                                "Cuevana" }
+                        : new String[] { "CineHax", "SoloLatino", "CineCalidad", "Seriesflix", "Cuevana", "Pelispedia",
+                                "Pelisplus", "Moflix", "GoodStream", "LatAnime", "TioAnime", "SeriesMetro", "FlixLatam",
+                                "HenaoJara" };
                 String cleanTitle = entry.title == null ? "" : entry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim();
                 String altTitle = entry.originalTitle == null ? "" : entry.originalTitle.trim();
                 java.util.List<String> queryList = new java.util.ArrayList<>();
-                if (!cleanTitle.isEmpty()) queryList.add(cleanTitle);
-                if (!altTitle.isEmpty() && !queryList.contains(altTitle)) queryList.add(altTitle);
-                if (cleanTitle.toLowerCase().contains("cuento de la criada") && !queryList.contains("The Handmaid's Tale")) {
+                if (!cleanTitle.isEmpty())
+                    queryList.add(cleanTitle);
+                if (!altTitle.isEmpty() && !queryList.contains(altTitle))
+                    queryList.add(altTitle);
+                if (cleanTitle.toLowerCase().contains("cuento de la criada")
+                        && !queryList.contains("The Handmaid's Tale")) {
                     queryList.add("The Handmaid's Tale");
                 }
                 String[] queries = queryList.toArray(new String[0]);
@@ -12026,10 +12260,12 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> {
             hideSourceLoader();
             try {
-                android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
+                android.app.Dialog d = new android.app.Dialog(this,
+                        android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
                 d.setCancelable(true);
                 d.setOnCancelListener(di -> {
-                    if (onCancel != null) onCancel.run();
+                    if (onCancel != null)
+                        onCancel.run();
                 });
 
                 android.widget.FrameLayout overlay = new android.widget.FrameLayout(this);
@@ -12083,23 +12319,27 @@ public class MainActivity extends Activity {
                     GradientDrawable g = new GradientDrawable();
                     g.setColor(f ? Color.rgb(180, 50, 50) : Color.rgb(44, 52, 70));
                     g.setCornerRadius(dp(10));
-                    if (f) g.setStroke(dp(2), Color.WHITE);
+                    if (f)
+                        g.setStroke(dp(2), Color.WHITE);
                     cancelBtn.setBackground(g);
                 });
                 cancelBtn.setOnClickListener(v -> {
                     hideSourceLoader();
-                    if (onCancel != null) onCancel.run();
+                    if (onCancel != null)
+                        onCancel.run();
                 });
                 card.addView(cancelBtn, new LinearLayout.LayoutParams(-2, dp(38)));
 
-                android.widget.FrameLayout.LayoutParams clp = new android.widget.FrameLayout.LayoutParams(dp(360), -2, Gravity.CENTER);
+                android.widget.FrameLayout.LayoutParams clp = new android.widget.FrameLayout.LayoutParams(dp(360), -2,
+                        Gravity.CENTER);
                 overlay.addView(card, clp);
 
                 d.setContentView(overlay);
                 d.show();
                 cancelBtn.requestFocus();
                 sourceLoaderDialog = d;
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         });
     }
 
@@ -12110,7 +12350,8 @@ public class MainActivity extends Activity {
                     if (sourceLoaderDialog.isShowing()) {
                         sourceLoaderDialog.dismiss();
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
                 sourceLoaderDialog = null;
             }
         });
@@ -12170,10 +12411,12 @@ public class MainActivity extends Activity {
 
     private void playMovie(String title, String url, String origin, java.util.Map<String, String> headers) {
         boolean isDynamicWebResolver = url != null && !"resolved_stream".equals(origin)
-                && (url.contains("tvf90.com") || url.contains("embed/eventos.html") || (url.contains("futbol-libre") && url.contains("r=")) || GiaP2pEngine.isGiaUrl(url))
+                && (url.contains("tvf90.com") || url.contains("embed/eventos.html")
+                        || (url.contains("futbol-libre") && url.contains("r=")) || GiaP2pEngine.isGiaUrl(url))
                 && !url.contains(".m3u8") && !url.contains(".ts");
         if (isDynamicWebResolver) {
-            if (isFinishing() || isDestroyed()) return;
+            if (isFinishing() || isDestroyed())
+                return;
             showStatus("⚽ Conectando con señal deportiva...");
             showPlayerHud("⚽ Conectando señal deportiva...");
             new Thread(() -> {
@@ -12182,7 +12425,8 @@ public class MainActivity extends Activity {
                     resolvedHdrs.putAll(headers);
                 String realM3u8 = LiveTvEngine.resolveDynamicStream(url, resolvedHdrs);
                 runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
+                    if (isFinishing() || isDestroyed())
+                        return;
                     if (realM3u8 != null && !realM3u8.isEmpty() && realM3u8.startsWith("http")) {
                         playMovie(title, realM3u8, "resolved_stream", resolvedHdrs);
                     } else {
@@ -12222,7 +12466,8 @@ public class MainActivity extends Activity {
         currentPlayingOrigin = origin;
         currentPlayingUrl = url;
         currentPlayingHeaders = headers;
-        if (currentPlayingEntry != null && currentPlayingEntry.poster != null && !currentPlayingEntry.poster.isEmpty()) {
+        if (currentPlayingEntry != null && currentPlayingEntry.poster != null
+                && !currentPlayingEntry.poster.isEmpty()) {
             currentPlayingPoster = currentPlayingEntry.poster;
         }
         if (!isSwitchingUnstableServer) {
@@ -12253,7 +12498,8 @@ public class MainActivity extends Activity {
                     Gravity.TOP);
             overlay.addView(status, overlayParams);
 
-            // 1. HUD flotante superior para saltos de tiempo y estado (sin superponerse con controles centrales)
+            // 1. HUD flotante superior para saltos de tiempo y estado (sin superponerse con
+            // controles centrales)
             playerHudView = text("", 16, Color.WHITE);
             playerHudView.setPadding(dp(20), dp(10), dp(20), dp(10));
             playerHudView.setGravity(Gravity.CENTER);
@@ -12268,7 +12514,8 @@ public class MainActivity extends Activity {
             hudLp.setMargins(0, dp(28), 0, 0);
             overlay.addView(playerHudView, hudLp);
 
-            // 1.5. Banner flotante OSD de Canal estilo Decodificador de TV (durante Zapping)
+            // 1.5. Banner flotante OSD de Canal estilo Decodificador de TV (durante
+            // Zapping)
             LinearLayout liveOsd = new LinearLayout(this);
             liveChannelOsdBox = liveOsd;
             liveOsd.setOrientation(LinearLayout.HORIZONTAL);
@@ -12338,7 +12585,8 @@ public class MainActivity extends Activity {
             liveOsdLp.setMargins(dp(36), dp(32), 0, 0);
             overlay.addView(liveOsd, liveOsdLp);
 
-            // 2. Barra de acciones rápidas inferior (Audio, Calidad, Subtítulos y Relación de Aspecto)
+            // 2. Barra de acciones rápidas inferior (Audio, Calidad, Subtítulos y Relación
+            // de Aspecto)
             LinearLayout osdBar = new LinearLayout(this);
             playerOsdBar = osdBar;
             osdBar.setOrientation(LinearLayout.VERTICAL);
@@ -12382,7 +12630,8 @@ public class MainActivity extends Activity {
                 GradientDrawable g = new GradientDrawable();
                 g.setColor(f ? Color.rgb(65, 80, 120) : Color.argb(200, 32, 38, 54));
                 g.setCornerRadius(dp(8));
-                if (f) g.setStroke(dp(3), Color.WHITE);
+                if (f)
+                    g.setStroke(dp(3), Color.WHITE);
                 tracksBtn.setBackground(g);
                 if (f)
                     scheduleOsdHide(5000);
@@ -12407,7 +12656,8 @@ public class MainActivity extends Activity {
                 GradientDrawable g = new GradientDrawable();
                 g.setColor(f ? Color.rgb(65, 80, 120) : Color.argb(200, 32, 38, 54));
                 g.setCornerRadius(dp(8));
-                if (f) g.setStroke(dp(3), Color.WHITE);
+                if (f)
+                    g.setStroke(dp(3), Color.WHITE);
                 qualityBtn.setBackground(g);
                 if (f)
                     scheduleOsdHide(5000);
@@ -12434,7 +12684,8 @@ public class MainActivity extends Activity {
                 GradientDrawable g = new GradientDrawable();
                 g.setColor(f ? Color.rgb(65, 80, 120) : Color.argb(200, 32, 38, 54));
                 g.setCornerRadius(dp(8));
-                if (f) g.setStroke(dp(3), Color.WHITE);
+                if (f)
+                    g.setStroke(dp(3), Color.WHITE);
                 serverBtn.setBackground(g);
                 if (f)
                     scheduleOsdHide(5000);
@@ -12461,7 +12712,8 @@ public class MainActivity extends Activity {
                 GradientDrawable g = new GradientDrawable();
                 g.setColor(f ? Color.rgb(65, 80, 120) : Color.argb(200, 32, 38, 54));
                 g.setCornerRadius(dp(8));
-                if (f) g.setStroke(dp(3), Color.WHITE);
+                if (f)
+                    g.setStroke(dp(3), Color.WHITE);
                 extPlayerBtn.setBackground(g);
                 if (f)
                     scheduleOsdHide(5000);
@@ -12488,7 +12740,8 @@ public class MainActivity extends Activity {
                 GradientDrawable g = new GradientDrawable();
                 g.setColor(f ? Color.rgb(65, 80, 120) : Color.argb(200, 32, 38, 54));
                 g.setCornerRadius(dp(8));
-                if (f) g.setStroke(dp(3), Color.WHITE);
+                if (f)
+                    g.setStroke(dp(3), Color.WHITE);
                 aspectBtn.setBackground(g);
                 if (f)
                     scheduleOsdHide(5000);
@@ -12515,7 +12768,8 @@ public class MainActivity extends Activity {
                 GradientDrawable g = new GradientDrawable();
                 g.setColor(f ? Color.rgb(40, 75, 120) : Color.argb(200, 28, 55, 88));
                 g.setCornerRadius(dp(8));
-                if (f) g.setStroke(dp(3), Color.WHITE);
+                if (f)
+                    g.setStroke(dp(3), Color.WHITE);
                 downloadBtn.setBackground(g);
                 if (f)
                     scheduleOsdHide(5000);
@@ -12542,7 +12796,8 @@ public class MainActivity extends Activity {
                 GradientDrawable g = new GradientDrawable();
                 g.setColor(f ? Color.rgb(65, 80, 120) : Color.argb(200, 42, 50, 72));
                 g.setCornerRadius(dp(8));
-                if (f) g.setStroke(dp(3), Color.WHITE);
+                if (f)
+                    g.setStroke(dp(3), Color.WHITE);
                 rotateBtn.setBackground(g);
                 if (f)
                     scheduleOsdHide(5000);
@@ -12591,7 +12846,8 @@ public class MainActivity extends Activity {
             body.addView(status);
         }
         boolean isLiveStream = "live_tv".equals(playbackReturnPage) || "live_tv_fullscreen".equals(playbackReturnPage)
-                || (origin != null && (origin.startsWith("TV") || origin.contains("Deportes") || origin.contains("Live") || origin.contains("Señales TV")));
+                || (origin != null && (origin.startsWith("TV") || origin.contains("Deportes") || origin.contains("Live")
+                        || origin.contains("Señales TV")));
 
         DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
                 .forceDisableMediaCodecAsynchronousQueueing()
@@ -12663,13 +12919,15 @@ public class MainActivity extends Activity {
             } else if (url.contains("qaotic.net") || url.contains("americatv")) {
                 safeHeaders.put("Referer", "https://www.americatv.com.ar/");
                 safeHeaders.put("Origin", "https://www.americatv.com.ar");
-            } else if (url.contains("tvf90.com") || url.contains("ftlly.com") || url.contains("tv-90.com") || url.contains("futbollibre")) {
+            } else if (url.contains("tvf90.com") || url.contains("ftlly.com") || url.contains("tv-90.com")
+                    || url.contains("futbollibre")) {
                 safeHeaders.put("Referer", "https://tvf90.com/");
                 safeHeaders.put("Origin", "https://tvf90.com");
             } else if (url.contains("flow.com.ar") || url.contains("flow.com.py") || url.contains("cvatt.com")) {
                 safeHeaders.put("x-flow-origin", "Android");
                 safeHeaders.put("Referer", "https://portal.app.flow.com.ar/");
-                safeHeaders.put("User-Agent", "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.162 Mobile Safari/537.36");
+                safeHeaders.put("User-Agent",
+                        "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.162 Mobile Safari/537.36");
             } else if (url.contains("fctv") || url.contains("garden") || url.contains("ppv")) {
                 safeHeaders.put("Referer", "https://fctv33hd.garden/");
                 safeHeaders.put("Origin", "https://fctv33hd.garden");
@@ -12712,7 +12970,8 @@ public class MainActivity extends Activity {
                         });
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         });
         view.setControllerVisibilityListener(new PlayerView.ControllerVisibilityListener() {
             @Override
@@ -12785,15 +13044,19 @@ public class MainActivity extends Activity {
                                 ? currentPlayingEntry.title
                                 : currentPlayingTitle.replaceAll("\\s*·\\s*T\\d+\\s*E\\d+.*$", "").trim();
                         String hOrig = currentPlayingEntry != null && currentPlayingEntry.originalTitle != null
-                                ? currentPlayingEntry.originalTitle : "";
+                                ? currentPlayingEntry.originalTitle
+                                : "";
                         String hPoster = currentPlayingEntry != null && currentPlayingEntry.poster != null
-                                ? currentPlayingEntry.poster : "";
+                                ? currentPlayingEntry.poster
+                                : "";
                         String hKind = currentPlayingEntry != null && currentPlayingEntry.kind != null
-                                ? currentPlayingEntry.kind : (currentPlayingSeason > 0 ? "serie" : "movie");
+                                ? currentPlayingEntry.kind
+                                : (currentPlayingSeason > 0 ? "serie" : "movie");
                         long hTmdb = currentPlayingEntry != null ? currentPlayingEntry.tmdb : 0;
                         int hYear = currentPlayingEntry != null ? currentPlayingEntry.year : 0;
                         String hPageUrl = currentPlayingEntry != null && currentPlayingEntry.pageUrl != null
-                                ? currentPlayingEntry.pageUrl : "";
+                                ? currentPlayingEntry.pageUrl
+                                : "";
                         PlaybackEngine.recordDetailedHistory(
                                 MainActivity.this, currentPlayingTitle, hBase, hOrig, hPoster,
                                 currentPlayingOrigin, hKind, currentPlayingSeason, currentPlayingEpisode,
@@ -12810,7 +13073,8 @@ public class MainActivity extends Activity {
                     if (currentPlayingTitle != null && !currentPlayingTitle.isEmpty()) {
                         PlaybackEngine.markWatched(MainActivity.this, currentPlayingTitle);
                         if (currentPlayingEntry != null && !currentPlayingEntry.isMovie()) {
-                            PlaybackEngine.markWatched(MainActivity.this, currentPlayingEntry.title + " · T" + currentPlayingSeason + " E" + currentPlayingEpisode);
+                            PlaybackEngine.markWatched(MainActivity.this, currentPlayingEntry.title + " · T"
+                                    + currentPlayingSeason + " E" + currentPlayingEpisode);
                         }
                     }
 
@@ -12827,13 +13091,15 @@ public class MainActivity extends Activity {
                         }
                         if (autoNextDialog != null) {
                             try {
-                                if (autoNextDialog.isShowing()) autoNextDialog.dismiss();
-                            } catch (Exception ignored) {}
+                                if (autoNextDialog.isShowing())
+                                    autoNextDialog.dismiss();
+                            } catch (Exception ignored) {
+                            }
                             autoNextDialog = null;
                         }
 
                         final int COUNTDOWN_SECONDS = 5;
-                        final boolean[] actionTaken = new boolean[]{false};
+                        final boolean[] actionTaken = new boolean[] { false };
 
                         android.app.AlertDialog.Builder nextB = new android.app.AlertDialog.Builder(MainActivity.this);
                         nextB.setTitle("⏭ Siguiente Capítulo (" + COUNTDOWN_SECONDS + "s)");
@@ -12874,7 +13140,8 @@ public class MainActivity extends Activity {
                         autoNextCountDownTimer = new android.os.CountDownTimer(COUNTDOWN_SECONDS * 1000L, 1000L) {
                             @Override
                             public void onTick(long millisUntilFinished) {
-                                if (actionTaken[0] || !dialog.isShowing()) return;
+                                if (actionTaken[0] || !dialog.isShowing())
+                                    return;
                                 long secLeft = (millisUntilFinished + 999) / 1000;
                                 dialog.setTitle("⏭ Siguiente Capítulo (" + secLeft + "s)");
                                 dialog.setMessage("¿Querés reproducir el siguiente capítulo?\n\n"
@@ -12884,13 +13151,15 @@ public class MainActivity extends Activity {
 
                             @Override
                             public void onFinish() {
-                                if (actionTaken[0]) return;
+                                if (actionTaken[0])
+                                    return;
                                 actionTaken[0] = true;
                                 try {
                                     if (dialog.isShowing()) {
                                         dialog.dismiss();
                                     }
-                                } catch (Exception ignored) {}
+                                } catch (Exception ignored) {
+                                }
                                 autoNextDialog = null;
                                 autoNextCountDownTimer = null;
                                 playNextEpisodeFromPlayer();
@@ -12972,7 +13241,8 @@ public class MainActivity extends Activity {
                 }
                 String message = httpCode == 403 ? "Acceso denegado por la fuente (HTTP 403). Probá otro canal."
                         : httpCode == 404 ? "La fuente no existe (HTTP 404). Probá otro canal."
-                                : httpCode == 406 ? "Servidor ocupado (HTTP 406: límite de conexiones alcanzado). Probá otro canal."
+                                : httpCode == 406
+                                        ? "Servidor ocupado (HTTP 406: límite de conexiones alcanzado). Probá otro canal."
                                         : httpCode > 0 ? "Error HTTP " + httpCode + " de la fuente."
                                                 : "No se pudo reproducir: " + error.getErrorCodeName();
                 showStatus(message + "  Atras para elegir otro video.");
@@ -13006,9 +13276,11 @@ public class MainActivity extends Activity {
                 ? currentPlayingEntry.title
                 : (title != null ? title.replaceAll("\\s*·\\s*T\\d+\\s*E\\d+.*$", "").trim() : "");
         String rpOrig = currentPlayingEntry != null && currentPlayingEntry.originalTitle != null
-                ? currentPlayingEntry.originalTitle : "";
+                ? currentPlayingEntry.originalTitle
+                : "";
         String rpPoster = currentPlayingEntry != null && currentPlayingEntry.poster != null
-                ? currentPlayingEntry.poster : "";
+                ? currentPlayingEntry.poster
+                : "";
         String rpKind = isLiveStream ? "tv"
                 : (currentPlayingEntry != null && currentPlayingEntry.kind != null
                         ? currentPlayingEntry.kind
@@ -13016,7 +13288,8 @@ public class MainActivity extends Activity {
         long rpTmdb = currentPlayingEntry != null ? currentPlayingEntry.tmdb : 0;
         int rpYear = currentPlayingEntry != null ? currentPlayingEntry.year : 0;
         String rpPageUrl = currentPlayingEntry != null && currentPlayingEntry.pageUrl != null
-                ? currentPlayingEntry.pageUrl : "";
+                ? currentPlayingEntry.pageUrl
+                : "";
         PlaybackEngine.recordRecentPlay(
                 this, title, rpBase, rpOrig, rpPoster, origin, rpKind,
                 currentPlayingSeason, currentPlayingEpisode, rpTmdb, rpYear, rpPageUrl, url);
@@ -13051,8 +13324,10 @@ public class MainActivity extends Activity {
         }
         if (autoNextDialog != null) {
             try {
-                if (autoNextDialog.isShowing()) autoNextDialog.dismiss();
-            } catch (Exception ignored) {}
+                if (autoNextDialog.isShowing())
+                    autoNextDialog.dismiss();
+            } catch (Exception ignored) {
+            }
             autoNextDialog = null;
         }
         if (nextEpBannerBtn != null) {
@@ -13062,7 +13337,8 @@ public class MainActivity extends Activity {
             try {
                 externalPlayer.stop();
                 externalPlayer.release();
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
             externalPlayer = null;
         }
         GiaP2pEngine.releaseActiveBridge();
@@ -13078,7 +13354,8 @@ public class MainActivity extends Activity {
         if (vp == null && seriesEntry.providerName != null && !seriesEntry.providerName.isEmpty()) {
             vp = VideoProviders.find(seriesEntry.providerName);
         }
-        if (vp == null) vp = VideoProviders.find("CineHax");
+        if (vp == null)
+            vp = VideoProviders.find("CineHax");
         if (vp != null) {
             showPlayerHud("⏭ Cargando T" + currSeason + " E" + nextEp + "...");
             playProviderTitle(vp, seriesEntry, currSeason, nextEp, nextTitle, true);
@@ -13160,17 +13437,22 @@ public class MainActivity extends Activity {
         try {
             String prov = (activeProvider == null || activeProvider.isEmpty()) ? "CineHax" : activeProvider;
             for (FeaturedHeroItem h : defaultFeaturedSlides(prov)) {
-                if (h.backdropUrl != null && !h.backdropUrl.isEmpty()) urls.add(h.backdropUrl);
-                if (h.posterItem != null && h.posterItem.posterUrl != null) urls.add(h.posterItem.posterUrl);
+                if (h.backdropUrl != null && !h.backdropUrl.isEmpty())
+                    urls.add(h.backdropUrl);
+                if (h.posterItem != null && h.posterItem.posterUrl != null)
+                    urls.add(h.posterItem.posterUrl);
             }
             for (PosterItem p : defaultMovies2026(prov)) {
-                if (p.posterUrl != null && !p.posterUrl.isEmpty()) urls.add(p.posterUrl);
+                if (p.posterUrl != null && !p.posterUrl.isEmpty())
+                    urls.add(p.posterUrl);
             }
             for (PosterItem p : defaultSeries2026(prov)) {
-                if (p.posterUrl != null && !p.posterUrl.isEmpty()) urls.add(p.posterUrl);
+                if (p.posterUrl != null && !p.posterUrl.isEmpty())
+                    urls.add(p.posterUrl);
             }
             for (PosterItem p : defaultKids(prov)) {
-                if (p.posterUrl != null && !p.posterUrl.isEmpty()) urls.add(p.posterUrl);
+                if (p.posterUrl != null && !p.posterUrl.isEmpty())
+                    urls.add(p.posterUrl);
             }
             CatalogBrowser.preloadPosters(this, urls);
         } catch (Throwable ignored) {
@@ -13181,7 +13463,8 @@ public class MainActivity extends Activity {
         page = "splash";
         splashShownAtMs = System.currentTimeMillis();
 
-        // Pre-cargar Home y precargar portadas en segundo plano durante los 8 segundos completos del video
+        // Pre-cargar Home y precargar portadas en segundo plano durante los 8 segundos
+        // completos del video
         home();
         preloadSplashPosters();
 
@@ -13215,7 +13498,8 @@ public class MainActivity extends Activity {
             }
         });
         splashOverlay.setOnKeyListener((v, keyCode, event) -> {
-            // Ignorar key-up residual al abrir la app desde el launcher y permitir saltar solo con pulsación deliberada tras 1.5s
+            // Ignorar key-up residual al abrir la app desde el launcher y permitir saltar
+            // solo con pulsación deliberada tras 1.5s
             if (event.getAction() == KeyEvent.ACTION_DOWN
                     && (System.currentTimeMillis() - splashShownAtMs >= 1500)
                     && (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
@@ -13234,10 +13518,12 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onNoUpdate() {}
+            public void onNoUpdate() {
+            }
 
             @Override
-            public void onError(String msg) {}
+            public void onError(String msg) {
+            }
         });
 
         getWindow().addContentView(splashOverlay,
@@ -13257,8 +13543,10 @@ public class MainActivity extends Activity {
                     if (realDur > 1000 && realDur < 25000) {
                         durMs = realDur;
                     }
-                } catch (Exception ignored) {}
-                // Reprogramar temporizador de seguridad según la duración real para que el video NUNCA se corte antes
+                } catch (Exception ignored) {
+                }
+                // Reprogramar temporizador de seguridad según la duración real para que el
+                // video NUNCA se corte antes
                 mainHandler.removeCallbacks(dismissSplashRunnable);
                 mainHandler.postDelayed(dismissSplashRunnable, durMs + 1500L);
                 splashVideoView.start();
@@ -13272,20 +13560,23 @@ public class MainActivity extends Activity {
             dismissSplash();
         }
 
-        // Temporizador de respaldo inicial por si el decodificador tarda en preparar (se reprograma en onPrepared)
+        // Temporizador de respaldo inicial por si el decodificador tarda en preparar
+        // (se reprograma en onPrepared)
         mainHandler.postDelayed(dismissSplashRunnable, 11500);
     }
 
     private void dismissSplash() {
         runOnUiThread(() -> {
             mainHandler.removeCallbacks(dismissSplashRunnable);
-            if (splashOverlay == null) return;
+            if (splashOverlay == null)
+                return;
             final android.view.View toDismiss = splashOverlay;
             splashOverlay = null;
             if (splashVideoView != null) {
                 try {
                     splashVideoView.stopPlayback();
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
                 splashVideoView = null;
             }
             toDismiss.animate().alpha(0f).setDuration(400).withEndAction(() -> {
@@ -13293,7 +13584,8 @@ public class MainActivity extends Activity {
                     if (toDismiss.getParent() instanceof android.view.ViewGroup) {
                         ((android.view.ViewGroup) toDismiss.getParent()).removeView(toDismiss);
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
                 page = "home";
                 handleLaunchIntent(getIntent());
                 if (CatalogUpdater.shouldAutoUpdate(MainActivity.this)) {
@@ -13332,14 +13624,16 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle state) {
         Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
-            android.util.Log.e("LeoTV_CRASH_GUARD", "Unhandled exception in thread: " + (thread != null ? thread.getName() : "unknown"), throwable);
+            android.util.Log.e("LeoTV_CRASH_GUARD",
+                    "Unhandled exception in thread: " + (thread != null ? thread.getName() : "unknown"), throwable);
             if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
                 // Background thread error: do NOT terminate the app process
                 return;
             }
             mainHandler.post(() -> {
                 try {
-                    Toast.makeText(MainActivity.this, "Leo TV: señal o búsqueda restablecida.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "Leo TV: señal o búsqueda restablecida.", Toast.LENGTH_SHORT)
+                            .show();
                     if (!"home".equals(page)) {
                         home();
                     }
@@ -13417,10 +13711,13 @@ public class MainActivity extends Activity {
             int key = event.getKeyCode();
 
             // Modo Zapping en vivo como un televisor real (Arriba / Abajo o Channel +/-)
-            // Se intercepta tanto ACTION_DOWN como ACTION_UP incondicionalmente para evitar que
+            // Se intercepta tanto ACTION_DOWN como ACTION_UP incondicionalmente para evitar
+            // que
             // ningún control interno (como el engranaje de opciones) capture el foco
-            boolean isLiveZapping = "live_tv".equals(playbackReturnPage) || "live_tv_fullscreen".equals(playbackReturnPage)
-                    || (playingChannel != null && (playingChannel.startsWith("TV") || playingChannel.contains("Deportes") || playingChannel.contains("Live")));
+            boolean isLiveZapping = "live_tv".equals(playbackReturnPage)
+                    || "live_tv_fullscreen".equals(playbackReturnPage)
+                    || (playingChannel != null && (playingChannel.startsWith("TV")
+                            || playingChannel.contains("Deportes") || playingChannel.contains("Live")));
             if (isLiveZapping && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_CHANNEL_UP
                     || key == KeyEvent.KEYCODE_DPAD_DOWN || key == KeyEvent.KEYCODE_CHANNEL_DOWN)) {
                 if (event.getAction() == KeyEvent.ACTION_DOWN) {
@@ -13435,14 +13732,16 @@ public class MainActivity extends Activity {
 
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
                 android.view.View curFocus = getCurrentFocus();
-                boolean isOsdFocused = (playerOsdBar != null && playerOsdBar.getVisibility() == android.view.View.VISIBLE
+                boolean isOsdFocused = (playerOsdBar != null
+                        && playerOsdBar.getVisibility() == android.view.View.VISIBLE
                         && (playerOsdBar.hasFocus() || (curFocus != null && curFocus.getParent() == playerOsdBar)));
 
                 if (isOsdFocused) {
                     scheduleOsdHide(5000);
                     if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT) {
                         return super.dispatchKeyEvent(event);
-                    } else if (event.getRepeatCount() == 0 && (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER)) {
+                    } else if (event.getRepeatCount() == 0
+                            && (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER)) {
                         if (curFocus != null) {
                             curFocus.performClick();
                             return true;
@@ -13470,12 +13769,15 @@ public class MainActivity extends Activity {
                             : Math.max(0, curPos - step);
                     externalPlayer.seekTo(newPos);
                     String titlePrefix = (currentPlayingTitle != null && !currentPlayingTitle.isEmpty())
-                            ? currentPlayingTitle + "\n" : "";
+                            ? currentPlayingTitle + "\n"
+                            : "";
                     if (key == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                        showPlayerHud(titlePrefix + "⏩  +" + (step / 1000) + "s  (" + PlaybackEngine.formatTime(newPos) + " / "
+                        showPlayerHud(titlePrefix + "⏩  +" + (step / 1000) + "s  (" + PlaybackEngine.formatTime(newPos)
+                                + " / "
                                 + PlaybackEngine.formatTime(externalPlayer.getDuration()) + ")");
                     } else {
-                        showPlayerHud(titlePrefix + "⏪  -" + (step / 1000) + "s  (" + PlaybackEngine.formatTime(newPos) + " / "
+                        showPlayerHud(titlePrefix + "⏪  -" + (step / 1000) + "s  (" + PlaybackEngine.formatTime(newPos)
+                                + " / "
                                 + PlaybackEngine.formatTime(externalPlayer.getDuration()) + ")");
                     }
                     updateMediaState();
@@ -13495,7 +13797,8 @@ public class MainActivity extends Activity {
                             return true;
                         }
                         String titlePrefix = (currentPlayingTitle != null && !currentPlayingTitle.isEmpty())
-                                ? currentPlayingTitle + "\n" : "";
+                                ? currentPlayingTitle + "\n"
+                                : "";
                         if (externalPlayer.isPlaying()) {
                             externalPlayer.pause();
                             showPlayerHud(titlePrefix + "⏸  Pausado");
@@ -13514,7 +13817,8 @@ public class MainActivity extends Activity {
                             playerOsdBar.setVisibility(android.view.View.VISIBLE);
                             playerOsdBar.animate().alpha(1.0f).setDuration(180).start();
                             android.view.View row = playerOsdBar.getChildAt(1); // buttonsRow
-                            if (row instanceof android.view.ViewGroup && ((android.view.ViewGroup) row).getChildCount() > 0) {
+                            if (row instanceof android.view.ViewGroup
+                                    && ((android.view.ViewGroup) row).getChildCount() > 0) {
                                 ((android.view.ViewGroup) row).getChildAt(0).requestFocus();
                                 return true;
                             } else if (playerOsdBar.getChildCount() > 0) {
@@ -13526,7 +13830,8 @@ public class MainActivity extends Activity {
                         scheduleOsdHide(4000);
                         externalPlayer.play();
                         String titlePrefix = (currentPlayingTitle != null && !currentPlayingTitle.isEmpty())
-                                ? currentPlayingTitle + "\n" : "";
+                                ? currentPlayingTitle + "\n"
+                                : "";
                         showPlayerHud(titlePrefix + "▶  Reproduciendo");
                         updateMediaState();
                         return true;
@@ -13534,7 +13839,8 @@ public class MainActivity extends Activity {
                         scheduleOsdHide(4000);
                         externalPlayer.pause();
                         String titlePrefix = (currentPlayingTitle != null && !currentPlayingTitle.isEmpty())
-                                ? currentPlayingTitle + "\n" : "";
+                                ? currentPlayingTitle + "\n"
+                                : "";
                         showPlayerHud(titlePrefix + "⏸  Pausado");
                         updateMediaState();
                         return true;
@@ -13698,8 +14004,10 @@ public class MainActivity extends Activity {
             }
             if (autoNextDialog != null) {
                 try {
-                    if (autoNextDialog.isShowing()) autoNextDialog.dismiss();
-                } catch (Exception ignored) {}
+                    if (autoNextDialog.isShowing())
+                        autoNextDialog.dismiss();
+                } catch (Exception ignored) {
+                }
                 autoNextDialog = null;
             }
             hideSourceLoader();
@@ -13775,7 +14083,8 @@ public class MainActivity extends Activity {
             home();
         } else if ("history_detail".equals(page)) {
             showHistoryPage();
-        } else if ("downloads".equals(page) || "recent_plays".equals(page) || "history".equals(page) || "favorites".equals(page) || "watch_later".equals(page)) {
+        } else if ("downloads".equals(page) || "recent_plays".equals(page) || "history".equals(page)
+                || "favorites".equals(page) || "watch_later".equals(page)) {
             home();
         } else if ("lunified_search".equals(page)) {
             home();
