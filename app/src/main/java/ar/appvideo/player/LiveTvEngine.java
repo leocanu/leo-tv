@@ -1467,4 +1467,154 @@ public final class LiveTvEngine {
         }
         return list;
     }
+
+    // ==================== GUÍA EPG XMLTV (.xml.gz) PARA TDTCHANNELS Y LISTAS M3U ====================
+    public static final class XmltvProgram {
+        public final String title;
+        public final long startMs;
+        public final long stopMs;
+
+        public XmltvProgram(String title, long startMs, long stopMs) {
+            this.title = title;
+            this.startMs = startMs;
+            this.stopMs = stopMs;
+        }
+    }
+
+    private static final java.util.Map<String, List<XmltvProgram>> XMLTV_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile String lastXmltvUrl = "";
+    private static volatile long lastXmltvLoadedAt = 0L;
+
+    private static long parseXmltvDate(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return 0L;
+        String s = raw.trim();
+        try {
+            java.text.SimpleDateFormat sdf = s.contains("+") || s.contains("-")
+                    ? new java.text.SimpleDateFormat("yyyyMMddHHmmss Z", java.util.Locale.US)
+                    : new java.text.SimpleDateFormat("yyyyMMddHHmmss", java.util.Locale.US);
+            if (!s.contains("+") && !s.contains("-")) {
+                sdf.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+            }
+            java.util.Date d = sdf.parse(s);
+            return d != null ? d.getTime() : 0L;
+        } catch (Exception ignored) {
+            return 0L;
+        }
+    }
+
+    public static void loadXmltvEpgAsync(String epgUrl, Runnable onLoaded) {
+        if (epgUrl == null || epgUrl.trim().isEmpty()) return;
+        final String url = epgUrl.trim();
+        long now = System.currentTimeMillis();
+        if (url.equals(lastXmltvUrl) && !XMLTV_CACHE.isEmpty() && (now - lastXmltvLoadedAt) < 1_800_000L) {
+            if (onLoaded != null) onLoaded.run();
+            return;
+        }
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(url).openConnection();
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(20000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+                conn.setInstanceFollowRedirects(true);
+                if (conn.getResponseCode() == 200) {
+                    java.io.InputStream in = conn.getInputStream();
+                    if (url.toLowerCase(java.util.Locale.ROOT).endsWith(".gz")
+                            || "gzip".equalsIgnoreCase(conn.getContentEncoding())) {
+                        in = new java.util.zip.GZIPInputStream(new java.io.BufferedInputStream(in));
+                    } else {
+                        in = new java.io.BufferedInputStream(in);
+                    }
+                    org.xmlpull.v1.XmlPullParser parser = android.util.Xml.newPullParser();
+                    parser.setInput(in, "UTF-8");
+
+                    long curNow = System.currentTimeMillis();
+                    long minKeep = curNow - 300_000L;
+                    long maxKeep = curNow + 6 * 3_600_000L;
+
+                    java.util.Map<String, List<XmltvProgram>> parsed = new java.util.HashMap<>();
+                    String curChan = null;
+                    long curStart = 0, curStop = 0;
+                    String curTitle = null;
+                    boolean inProg = false;
+
+                    int ev = parser.getEventType();
+                    while (ev != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+                        if (ev == org.xmlpull.v1.XmlPullParser.START_TAG) {
+                            String tag = parser.getName();
+                            if ("programme".equalsIgnoreCase(tag)) {
+                                curChan = parser.getAttributeValue(null, "channel");
+                                curStart = parseXmltvDate(parser.getAttributeValue(null, "start"));
+                                curStop = parseXmltvDate(parser.getAttributeValue(null, "stop"));
+                                curTitle = null;
+                                inProg = curChan != null && curStop > minKeep && curStart < maxKeep;
+                            } else if (inProg && "title".equalsIgnoreCase(tag)) {
+                                curTitle = parser.nextText();
+                            }
+                        } else if (ev == org.xmlpull.v1.XmlPullParser.END_TAG) {
+                            if ("programme".equalsIgnoreCase(parser.getName())) {
+                                if (inProg && curChan != null && curTitle != null && !curTitle.trim().isEmpty()) {
+                                    String key = curChan.trim().toLowerCase(java.util.Locale.ROOT);
+                                    List<XmltvProgram> lst = parsed.get(key);
+                                    if (lst == null) {
+                                        lst = new ArrayList<>();
+                                        parsed.put(key, lst);
+                                    }
+                                    lst.add(new XmltvProgram(curTitle.trim(), curStart, curStop));
+                                }
+                                inProg = false;
+                            }
+                        }
+                        ev = parser.next();
+                    }
+                    in.close();
+
+                    if (!parsed.isEmpty()) {
+                        for (List<XmltvProgram> lst : parsed.values()) {
+                            java.util.Collections.sort(lst, (a, b) -> Long.compare(a.startMs, b.startMs));
+                        }
+                        XMLTV_CACHE.clear();
+                        XMLTV_CACHE.putAll(parsed);
+                        lastXmltvUrl = url;
+                        lastXmltvLoadedAt = System.currentTimeMillis();
+                        if (onLoaded != null) onLoaded.run();
+                    }
+                }
+            } catch (Exception ex) {
+                android.util.Log.w("LiveTvEngine", "EPG XMLTV error: " + ex.getMessage());
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }, "xmltv-epg-loader").start();
+    }
+
+    public static String getXmltvNowLine(String tvgId) {
+        if (tvgId == null || tvgId.trim().isEmpty() || XMLTV_CACHE.isEmpty()) return null;
+        List<XmltvProgram> lst = XMLTV_CACHE.get(tvgId.trim().toLowerCase(java.util.Locale.ROOT));
+        if (lst == null || lst.isEmpty()) return null;
+        long now = System.currentTimeMillis();
+        XmltvProgram current = null;
+        XmltvProgram next = null;
+        for (XmltvProgram p : lst) {
+            if (p.startMs <= now && p.stopMs > now) {
+                current = p;
+            } else if (p.startMs > now && next == null) {
+                next = p;
+            }
+        }
+        java.text.SimpleDateFormat tf = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault());
+        if (current != null) {
+            String line = "▶ " + current.title + " (" + tf.format(new java.util.Date(current.startMs))
+                    + "–" + tf.format(new java.util.Date(current.stopMs)) + ")";
+            if (next != null) {
+                line += "  ·  Luego: " + next.title;
+            }
+            return line;
+        }
+        if (next != null) {
+            return "⏭ " + tf.format(new java.util.Date(next.startMs)) + " " + next.title;
+        }
+        return null;
+    }
 }

@@ -2581,16 +2581,92 @@ public class MainActivity extends Activity {
             public void afterTextChanged(android.text.Editable s) {
             }
         });
-        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(dp(340), dp(40));
-        sbLp.setMargins(dp(14), 0, 0, 0);
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(dp(300), dp(40));
+        sbLp.setMargins(dp(10), 0, 0, 0);
         topControls.addView(searchBox, sbLp);
+
+        final LinearLayout extraFiltersPanel = new LinearLayout(this);
+        extraFiltersPanel.setOrientation(LinearLayout.VERTICAL);
+        extraFiltersPanel.setVisibility(android.view.View.GONE);
+        extraFiltersPanel.setPadding(0, dp(4), 0, dp(4));
+
+        final Button toggleFiltersBtn = new Button(this);
+        toggleFiltersBtn.setText("🎛️  Más filtros ▾");
+        toggleFiltersBtn.setTextColor(Color.WHITE);
+        toggleFiltersBtn.setTextSize(12);
+        toggleFiltersBtn.setAllCaps(false);
+        toggleFiltersBtn.setFocusable(true);
+        GradientDrawable tfbBg = new GradientDrawable();
+        tfbBg.setColor(Color.rgb(36, 44, 64));
+        tfbBg.setCornerRadius(dp(8));
+        toggleFiltersBtn.setBackground(tfbBg);
+        toggleFiltersBtn.setPadding(dp(12), dp(6), dp(12), dp(6));
+        toggleFiltersBtn.setOnFocusChangeListener((v, f) -> {
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(f ? Color.rgb(58, 72, 106) : Color.rgb(36, 44, 64));
+            g.setCornerRadius(dp(8));
+            if (f) g.setStroke(dp(2), Color.WHITE);
+            toggleFiltersBtn.setBackground(g);
+        });
+        toggleFiltersBtn.setOnClickListener(v -> {
+            boolean show = extraFiltersPanel.getVisibility() != android.view.View.VISIBLE;
+            extraFiltersPanel.setVisibility(show ? android.view.View.VISIBLE : android.view.View.GONE);
+            toggleFiltersBtn.setText(show ? "🎛️  Ocultar filtros ▴" : "🎛️  Más filtros ▾");
+        });
+        LinearLayout.LayoutParams tfLp = new LinearLayout.LayoutParams(-2, dp(40));
+        tfLp.setMargins(dp(10), 0, 0, 0);
+        topControls.addView(toggleFiltersBtn, tfLp);
+
         body.addView(topControls);
+
+        // Fila única de Categorías Reales del M3U (group-title: Generalistas, Informativos, Deportivos, etc.)
+        java.util.LinkedHashMap<String, Integer> groupCounts = new java.util.LinkedHashMap<>();
+        for (String[] e : entries) {
+            String grp = (e.length > 1 && e[1] != null && !e[1].trim().isEmpty()) ? e[1].trim() : "Otros";
+            Integer c = groupCounts.get(grp);
+            groupCounts.put(grp, c == null ? 1 : c + 1);
+        }
+        if (groupCounts.size() > 1) {
+            HorizontalScrollView grpScroll = new HorizontalScrollView(this);
+            grpScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout grpRow = new LinearLayout(this);
+            grpRow.setOrientation(LinearLayout.HORIZONTAL);
+            grpRow.setPadding(0, dp(2), 0, dp(6));
+            final java.util.List<Button> grpBtns = new java.util.ArrayList<>();
+
+            java.util.List<String> grpNames = new java.util.ArrayList<>();
+            grpNames.add("Todos");
+            int addedGrps = 0;
+            for (String gn : groupCounts.keySet()) {
+                grpNames.add(gn);
+                if (++addedGrps >= 20) break;
+            }
+            for (final String gn : grpNames) {
+                String label = "Todos".equals(gn) ? ("⭐ Todos (" + entries.size() + ")")
+                        : (gn + " (" + groupCounts.get(gn) + ")");
+                Button gb = createM3uFilterChip(label, gn.equals(m3uSelectedGroup), Color.rgb(212, 165, 36));
+                gb.setOnClickListener(v -> {
+                    m3uSelectedGroup = gn;
+                    m3uPageCount = 1;
+                    updateChipButtonStates(grpBtns, gb, Color.rgb(212, 165, 36));
+                    renderM3uFilteredChannels();
+                });
+                grpBtns.add(gb);
+                LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-2, dp(34));
+                glp.setMargins(0, 0, dp(8), 0);
+                grpRow.addView(gb, glp);
+            }
+            grpScroll.addView(grpRow);
+            body.addView(grpScroll);
+        }
+
+        body.addView(extraFiltersPanel);
 
         // 1. FILTRO DE IDIOMA
         TextView langTitle = text("🗣️  FILTRO DE IDIOMA:", 11, Color.rgb(180, 195, 230));
         langTitle.setTypeface(null, Typeface.BOLD);
         langTitle.setPadding(0, dp(4), 0, dp(2));
-        body.addView(langTitle);
+        extraFiltersPanel.addView(langTitle);
 
         HorizontalScrollView langScroll = new HorizontalScrollView(this);
         langScroll.setHorizontalScrollBarEnabled(false);
@@ -2623,13 +2699,13 @@ public class MainActivity extends Activity {
             langRow.addView(b, lp);
         }
         langScroll.addView(langRow);
-        body.addView(langScroll);
+        extraFiltersPanel.addView(langScroll);
 
         // 2. FILTRO DE GÉNERO
         TextView genreTitle = text("🎭  FILTRO DE GÉNERO:", 11, Color.rgb(180, 195, 230));
         genreTitle.setTypeface(null, Typeface.BOLD);
         genreTitle.setPadding(0, dp(2), 0, dp(2));
-        body.addView(genreTitle);
+        extraFiltersPanel.addView(genreTitle);
 
         HorizontalScrollView genreScroll = new HorizontalScrollView(this);
         genreScroll.setHorizontalScrollBarEnabled(false);
@@ -2664,13 +2740,13 @@ public class MainActivity extends Activity {
             genreRow.addView(b, lp);
         }
         genreScroll.addView(genreRow);
-        body.addView(genreScroll);
+        extraFiltersPanel.addView(genreScroll);
 
         // 3. FILTRO DE PAÍS / REGIÓN
         TextView countryTitle = text("🌐  FILTRO DE PAÍS / REGIÓN:", 11, Color.rgb(180, 195, 230));
         countryTitle.setTypeface(null, Typeface.BOLD);
         countryTitle.setPadding(0, dp(2), 0, dp(2));
-        body.addView(countryTitle);
+        extraFiltersPanel.addView(countryTitle);
 
         HorizontalScrollView countryScroll = new HorizontalScrollView(this);
         countryScroll.setHorizontalScrollBarEnabled(false);
@@ -2706,7 +2782,7 @@ public class MainActivity extends Activity {
             countryRow.addView(b, lp);
         }
         countryScroll.addView(countryRow);
-        body.addView(countryScroll);
+        extraFiltersPanel.addView(countryScroll);
 
         // Contador de canales
         m3uCountLabel = text("", 13, Color.rgb(245, 197, 66));
@@ -2857,22 +2933,44 @@ public class MainActivity extends Activity {
                 rowBg.setStroke(dp(1), Color.rgb(38, 45, 62));
                 row.setBackground(rowBg);
 
-                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, dp(44));
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
                 rlp.setMargins(0, 0, 0, dp(4));
                 row.setLayoutParams(rlp);
 
-                // Número
+                // Número + Logo real
                 TextView num = text("#" + chNum, 12, Color.rgb(150, 160, 190));
                 num.setTypeface(null, Typeface.BOLD);
-                num.setPadding(0, 0, dp(12), 0);
+                num.setPadding(0, 0, dp(10), 0);
                 row.addView(num);
 
-                // Nombre
+                String chLogo = e.length > 3 ? e[3] : "";
+                String chTvgId = e.length > 4 ? e[4] : "";
+                if (chLogo != null && !chLogo.isEmpty()) {
+                    ImageView rLogo = new ImageView(this);
+                    rLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    CatalogBrowser.loadPoster(this, rLogo, chLogo);
+                    LinearLayout.LayoutParams rllp = new LinearLayout.LayoutParams(dp(30), dp(30));
+                    rllp.setMargins(0, 0, dp(10), 0);
+                    row.addView(rLogo, rllp);
+                }
+
+                // Nombre + programación EPG en vivo (si existe)
+                LinearLayout textCol = new LinearLayout(this);
+                textCol.setOrientation(LinearLayout.VERTICAL);
                 TextView titleView = text(chTitle, 13, Color.WHITE);
                 titleView.setTypeface(null, Typeface.BOLD);
                 titleView.setSingleLine(true);
                 titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                row.addView(titleView, new LinearLayout.LayoutParams(0, -2, 1));
+                textCol.addView(titleView);
+
+                String epgNow = LiveTvEngine.getXmltvNowLine(chTvgId);
+                if (epgNow != null && !epgNow.isEmpty()) {
+                    TextView epgView = text(epgNow, 11, Color.rgb(130, 200, 255));
+                    epgView.setSingleLine(true);
+                    epgView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    textCol.addView(epgView);
+                }
+                row.addView(textCol, new LinearLayout.LayoutParams(0, -2, 1));
 
                 // Categoría
                 TextView grpBadge = text(chGroup, 11, Color.rgb(245, 197, 66));
@@ -2943,9 +3041,19 @@ public class MainActivity extends Activity {
                 lp.setMargins(0, 0, dp(10), dp(8));
                 card.setLayoutParams(lp);
 
-                TextView chIcon = text("📺", 18, Color.WHITE);
-                chIcon.setPadding(0, 0, dp(10), 0);
-                card.addView(chIcon);
+                String chLogo = e.length > 3 ? e[3] : "";
+                if (chLogo != null && !chLogo.isEmpty()) {
+                    ImageView gLogo = new ImageView(this);
+                    gLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    CatalogBrowser.loadPoster(this, gLogo, chLogo);
+                    LinearLayout.LayoutParams gllp = new LinearLayout.LayoutParams(dp(38), dp(38));
+                    gllp.setMargins(0, 0, dp(10), 0);
+                    card.addView(gLogo, gllp);
+                } else {
+                    TextView chIcon = text("📺", 18, Color.WHITE);
+                    chIcon.setPadding(0, 0, dp(10), 0);
+                    card.addView(chIcon);
+                }
 
                 LinearLayout col = new LinearLayout(this);
                 col.setOrientation(LinearLayout.VERTICAL);
@@ -3048,16 +3156,30 @@ public class MainActivity extends Activity {
                 c.setInstanceFollowRedirects(true);
                 try (java.io.BufferedReader r = new java.io.BufferedReader(
                         new java.io.InputStreamReader(c.getInputStream(), "UTF-8"))) {
-                    String line, title = null, group = "";
+                    String line, title = null, group = "", logo = "", tvgId = "";
+                    String detectedEpgUrl = sourceUrl.contains("tdtchannels.com")
+                            ? "https://www.tdtchannels.com/epg/TV.xml.gz" : "";
                     int scanned = 0;
                     while ((line = r.readLine()) != null && scanned++ < 120000 && entries.size() < 6000) {
                         line = line.trim();
-                        if (line.startsWith("#EXTINF")) {
+                        if (line.startsWith("#EXTM3U") && line.contains("url-tvg=\"")) {
+                            java.util.regex.Matcher em = java.util.regex.Pattern.compile("url-tvg=\"([^\"]*)\"")
+                                    .matcher(line);
+                            if (em.find() && !em.group(1).trim().isEmpty()) {
+                                detectedEpgUrl = em.group(1).trim();
+                            }
+                        } else if (line.startsWith("#EXTINF")) {
                             int comma = line.lastIndexOf(',');
                             title = comma >= 0 ? line.substring(comma + 1).trim() : "Sin titulo";
                             java.util.regex.Matcher m = java.util.regex.Pattern.compile("group-title=\"([^\"]*)\"")
                                     .matcher(line);
                             group = m.find() ? m.group(1) : "Otros";
+                            java.util.regex.Matcher lm = java.util.regex.Pattern.compile("tvg-logo=\"([^\"]*)\"")
+                                    .matcher(line);
+                            logo = lm.find() ? lm.group(1).trim() : "";
+                            java.util.regex.Matcher idm = java.util.regex.Pattern.compile("tvg-id=\"([^\"]*)\"")
+                                    .matcher(line);
+                            tvgId = idm.find() ? idm.group(1).trim() : "";
                         } else if (title != null && (line.startsWith("https://") || line.startsWith("http://"))) {
                             // Ocultar canales explícitos para adultos en listas M3U estándar
                             String lowerTitle = title.toLowerCase();
@@ -3067,11 +3189,23 @@ public class MainActivity extends Activity {
                                     || lowerTitle.contains("xxx") || lowerTitle.contains("playboy")
                                     || lowerTitle.contains("brazzers") || lowerTitle.contains("hustler");
                             if (!isAdult) {
-                                entries.add(new String[] { title, group, line });
+                                entries.add(new String[] { title, group, line, logo, tvgId });
                             }
                             title = null;
-                        } else if (!line.isEmpty() && !line.startsWith("#"))
+                            logo = "";
+                            tvgId = "";
+                        } else if (!line.isEmpty() && !line.startsWith("#")) {
                             title = null;
+                            logo = "";
+                            tvgId = "";
+                        }
+                    }
+                    if (!detectedEpgUrl.isEmpty()) {
+                        LiveTvEngine.loadXmltvEpgAsync(detectedEpgUrl, () -> runOnUiThread(() -> {
+                            if ("m3u_list".equals(page) && lastM3uName.equals(name)) {
+                                renderM3uFilteredChannels();
+                            }
+                        }));
                     }
                 } finally {
                     c.disconnect();
