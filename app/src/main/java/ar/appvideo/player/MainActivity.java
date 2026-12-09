@@ -149,6 +149,11 @@ public class MainActivity extends Activity {
     };
     private LinearLayout playerOsdBar = null;
     private Button nextEpBannerBtn = null;
+    private Button skipIntroBtn = null;
+    private long introStartMs = 3000;
+    private long introEndMs = 88000;
+    private boolean introSkippedForEpisode = false;
+    private boolean hasAniSkipTiming = false;
     private android.os.CountDownTimer autoNextCountDownTimer = null;
     private android.app.AlertDialog autoNextDialog = null;
     private android.app.Dialog sourceLoaderDialog = null;
@@ -224,6 +229,21 @@ public class MainActivity extends Activity {
                     // Detectar si está por terminar el capítulo de una serie (faltan menos de 80s o
                     // > 92%)
                     if (currentPlayingEntry != null && !currentPlayingEntry.isMovie() && currentPlayingEpisode > 0) {
+                        if (skipIntroBtn != null && !introSkippedForEpisode) {
+                            final boolean showIntro = hasAniSkipTiming
+                                    ? (pos >= introStartMs && pos < introEndMs)
+                                    : (pos >= 3000 && pos <= 180000);
+                            runOnUiThread(() -> {
+                                if (skipIntroBtn != null) {
+                                    if (showIntro && skipIntroBtn.getVisibility() != android.view.View.VISIBLE) {
+                                        skipIntroBtn.setVisibility(android.view.View.VISIBLE);
+                                        skipIntroBtn.animate().alpha(1.0f).setDuration(250).start();
+                                    } else if (!showIntro && skipIntroBtn.getVisibility() == android.view.View.VISIBLE) {
+                                        skipIntroBtn.setVisibility(android.view.View.GONE);
+                                    }
+                                }
+                            });
+                        }
                         final long remainingMs = dur - pos;
                         final double progressRatio = (double) pos / (double) dur;
                         if ((remainingMs <= 80000 || progressRatio >= 0.92) && nextEpBannerBtn != null) {
@@ -2605,7 +2625,8 @@ public class MainActivity extends Activity {
             GradientDrawable g = new GradientDrawable();
             g.setColor(f ? Color.rgb(58, 72, 106) : Color.rgb(36, 44, 64));
             g.setCornerRadius(dp(8));
-            if (f) g.setStroke(dp(2), Color.WHITE);
+            if (f)
+                g.setStroke(dp(2), Color.WHITE);
             toggleFiltersBtn.setBackground(g);
         });
         toggleFiltersBtn.setOnClickListener(v -> {
@@ -2619,7 +2640,8 @@ public class MainActivity extends Activity {
 
         body.addView(topControls);
 
-        // Fila única de Categorías Reales del M3U (group-title: Generalistas, Informativos, Deportivos, etc.)
+        // Fila única de Categorías Reales del M3U (group-title: Generalistas,
+        // Informativos, Deportivos, etc.)
         java.util.LinkedHashMap<String, Integer> groupCounts = new java.util.LinkedHashMap<>();
         for (String[] e : entries) {
             String grp = (e.length > 1 && e[1] != null && !e[1].trim().isEmpty()) ? e[1].trim() : "Otros";
@@ -2639,7 +2661,8 @@ public class MainActivity extends Activity {
             int addedGrps = 0;
             for (String gn : groupCounts.keySet()) {
                 grpNames.add(gn);
-                if (++addedGrps >= 20) break;
+                if (++addedGrps >= 20)
+                    break;
             }
             for (final String gn : grpNames) {
                 String label = "Todos".equals(gn) ? ("⭐ Todos (" + entries.size() + ")")
@@ -2933,7 +2956,7 @@ public class MainActivity extends Activity {
                 rowBg.setStroke(dp(1), Color.rgb(38, 45, 62));
                 row.setBackground(rowBg);
 
-                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, dp(44));
                 rlp.setMargins(0, 0, 0, dp(4));
                 row.setLayoutParams(rlp);
 
@@ -2944,7 +2967,6 @@ public class MainActivity extends Activity {
                 row.addView(num);
 
                 String chLogo = e.length > 3 ? e[3] : "";
-                String chTvgId = e.length > 4 ? e[4] : "";
                 if (chLogo != null && !chLogo.isEmpty()) {
                     ImageView rLogo = new ImageView(this);
                     rLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -2954,23 +2976,12 @@ public class MainActivity extends Activity {
                     row.addView(rLogo, rllp);
                 }
 
-                // Nombre + programación EPG en vivo (si existe)
-                LinearLayout textCol = new LinearLayout(this);
-                textCol.setOrientation(LinearLayout.VERTICAL);
+                // Nombre
                 TextView titleView = text(chTitle, 13, Color.WHITE);
                 titleView.setTypeface(null, Typeface.BOLD);
                 titleView.setSingleLine(true);
                 titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                textCol.addView(titleView);
-
-                String epgNow = LiveTvEngine.getXmltvNowLine(chTvgId);
-                if (epgNow != null && !epgNow.isEmpty()) {
-                    TextView epgView = text(epgNow, 11, Color.rgb(130, 200, 255));
-                    epgView.setSingleLine(true);
-                    epgView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    textCol.addView(epgView);
-                }
-                row.addView(textCol, new LinearLayout.LayoutParams(0, -2, 1));
+                row.addView(titleView, new LinearLayout.LayoutParams(0, -2, 1));
 
                 // Categoría
                 TextView grpBadge = text(chGroup, 11, Color.rgb(245, 197, 66));
@@ -3156,19 +3167,11 @@ public class MainActivity extends Activity {
                 c.setInstanceFollowRedirects(true);
                 try (java.io.BufferedReader r = new java.io.BufferedReader(
                         new java.io.InputStreamReader(c.getInputStream(), "UTF-8"))) {
-                    String line, title = null, group = "", logo = "", tvgId = "";
-                    String detectedEpgUrl = sourceUrl.contains("tdtchannels.com")
-                            ? "https://www.tdtchannels.com/epg/TV.xml.gz" : "";
+                    String line, title = null, group = "", logo = "";
                     int scanned = 0;
                     while ((line = r.readLine()) != null && scanned++ < 120000 && entries.size() < 6000) {
                         line = line.trim();
-                        if (line.startsWith("#EXTM3U") && line.contains("url-tvg=\"")) {
-                            java.util.regex.Matcher em = java.util.regex.Pattern.compile("url-tvg=\"([^\"]*)\"")
-                                    .matcher(line);
-                            if (em.find() && !em.group(1).trim().isEmpty()) {
-                                detectedEpgUrl = em.group(1).trim();
-                            }
-                        } else if (line.startsWith("#EXTINF")) {
+                        if (line.startsWith("#EXTINF")) {
                             int comma = line.lastIndexOf(',');
                             title = comma >= 0 ? line.substring(comma + 1).trim() : "Sin titulo";
                             java.util.regex.Matcher m = java.util.regex.Pattern.compile("group-title=\"([^\"]*)\"")
@@ -3177,9 +3180,6 @@ public class MainActivity extends Activity {
                             java.util.regex.Matcher lm = java.util.regex.Pattern.compile("tvg-logo=\"([^\"]*)\"")
                                     .matcher(line);
                             logo = lm.find() ? lm.group(1).trim() : "";
-                            java.util.regex.Matcher idm = java.util.regex.Pattern.compile("tvg-id=\"([^\"]*)\"")
-                                    .matcher(line);
-                            tvgId = idm.find() ? idm.group(1).trim() : "";
                         } else if (title != null && (line.startsWith("https://") || line.startsWith("http://"))) {
                             // Ocultar canales explícitos para adultos en listas M3U estándar
                             String lowerTitle = title.toLowerCase();
@@ -3189,23 +3189,14 @@ public class MainActivity extends Activity {
                                     || lowerTitle.contains("xxx") || lowerTitle.contains("playboy")
                                     || lowerTitle.contains("brazzers") || lowerTitle.contains("hustler");
                             if (!isAdult) {
-                                entries.add(new String[] { title, group, line, logo, tvgId });
+                                entries.add(new String[] { title, group, line, logo });
                             }
                             title = null;
                             logo = "";
-                            tvgId = "";
                         } else if (!line.isEmpty() && !line.startsWith("#")) {
                             title = null;
                             logo = "";
-                            tvgId = "";
                         }
-                    }
-                    if (!detectedEpgUrl.isEmpty()) {
-                        LiveTvEngine.loadXmltvEpgAsync(detectedEpgUrl, () -> runOnUiThread(() -> {
-                            if ("m3u_list".equals(page) && lastM3uName.equals(name)) {
-                                renderM3uFilteredChannels();
-                            }
-                        }));
                     }
                 } finally {
                     c.disconnect();
@@ -4507,7 +4498,8 @@ public class MainActivity extends Activity {
             btn.setTextColor(Color.WHITE);
             btn.animate().scaleX(focused ? 1.12f : 1f).scaleY(focused ? 1.12f : 1f).setDuration(120).start();
             if (focused) {
-                v.requestRectangleOnScreen(new android.graphics.Rect(0, -dp(16), v.getWidth(), v.getHeight() + dp(16)), false);
+                v.requestRectangleOnScreen(new android.graphics.Rect(0, -dp(16), v.getWidth(), v.getHeight() + dp(16)),
+                        false);
             }
         });
         return btn;
@@ -4800,7 +4792,8 @@ public class MainActivity extends Activity {
     }
 
     private void attachStatusBadgesToPoster(android.widget.FrameLayout posterWrap, PosterItem item) {
-        if (posterWrap == null || item == null) return;
+        if (posterWrap == null || item == null)
+            return;
         String lookupTitle = (item.queryHint != null && !item.queryHint.isEmpty()) ? item.queryHint : item.title;
 
         // 1. Señal de Favorito (arriba a la derecha)
@@ -5305,7 +5298,8 @@ public class MainActivity extends Activity {
 
         root.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
-        // Barra de filtros por género activables / desactivables en todas las expansiones de catálogo
+        // Barra de filtros por género activables / desactivables en todas las
+        // expansiones de catálogo
         final String[] activeGenreKey = new String[] { "" };
         final String[][] genreDefs = new String[][] {
                 { "", "Todas", "", "" },
@@ -5452,10 +5446,14 @@ public class MainActivity extends Activity {
                                     if (is2026Grid && e.year > 0 && e.year < 2025)
                                         continue;
                                     if (!activeGenreKey[0].isEmpty()) {
-                                        String ov = (e.title + " " + (e.overview != null ? e.overview : "")).toLowerCase();
+                                        String ov = (e.title + " " + (e.overview != null ? e.overview : ""))
+                                                .toLowerCase();
                                         String kw = "";
                                         for (String[] gd : genreDefs) {
-                                            if (gd[0].equals(activeGenreKey[0])) { kw = gd[3]; break; }
+                                            if (gd[0].equals(activeGenreKey[0])) {
+                                                kw = gd[3];
+                                                break;
+                                            }
                                         }
                                         if (!kw.isEmpty() && !ov.matches(".*(" + kw + ").*"))
                                             continue;
@@ -5487,8 +5485,10 @@ public class MainActivity extends Activity {
                                         for (String[] gd : genreDefs) {
                                             if (gd[0].equals(activeGenreKey[0]) && !gd[2].isEmpty()) {
                                                 String gCode = gd[2];
-                                                if (tmdbIsSeries && "28".equals(gCode)) gCode = "10759";
-                                                if (tmdbIsSeries && "878".equals(gCode)) gCode = "10765";
+                                                if (tmdbIsSeries && "28".equals(gCode))
+                                                    gCode = "10759";
+                                                if (tmdbIsSeries && "878".equals(gCode))
+                                                    gCode = "10765";
                                                 extraGenreParam = "&with_genres=" + gCode;
                                                 break;
                                             }
@@ -5520,23 +5520,33 @@ public class MainActivity extends Activity {
                                     } else if (kind != null && kind.startsWith("genre:")) {
                                         String gSlug = kind.substring(6).toLowerCase();
                                         int gId = 0;
-                                        if (gSlug.contains("accion")) gId = 28;
-                                        else if (gSlug.contains("terror")) gId = 27;
-                                        else if (gSlug.contains("ciencia") || gSlug.contains("scifi")) gId = 878;
-                                        else if (gSlug.contains("comedia")) gId = 35;
-                                        else if (gSlug.contains("romance")) gId = 10749;
-                                        else if (gSlug.contains("animacion") || gSlug.contains("anime")) gId = 16;
-                                        else if (gSlug.contains("documental")) gId = 99;
+                                        if (gSlug.contains("accion"))
+                                            gId = 28;
+                                        else if (gSlug.contains("terror"))
+                                            gId = 27;
+                                        else if (gSlug.contains("ciencia") || gSlug.contains("scifi"))
+                                            gId = 878;
+                                        else if (gSlug.contains("comedia"))
+                                            gId = 35;
+                                        else if (gSlug.contains("romance"))
+                                            gId = 10749;
+                                        else if (gSlug.contains("animacion") || gSlug.contains("anime"))
+                                            gId = 16;
+                                        else if (gSlug.contains("documental"))
+                                            gId = 99;
                                         if (gId > 0) {
-                                            String gParam = !extraGenreParam.isEmpty() ? extraGenreParam : ("&with_genres=" + gId);
+                                            String gParam = !extraGenreParam.isEmpty() ? extraGenreParam
+                                                    : ("&with_genres=" + gId);
                                             tmdbUrl = "https://api.themoviedb.org/3/discover/"
                                                     + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey
-                                                    + gParam + "&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
+                                                    + gParam + "&language=es-MX&sort_by=popularity.desc&page="
+                                                    + tmdbPage;
                                         }
                                     } else if (!extraGenreParam.isEmpty()) {
                                         tmdbUrl = "https://api.themoviedb.org/3/discover/"
                                                 + (tmdbIsSeries ? "tv" : "movie") + "?api_key=" + tmdbKey
-                                                + extraGenreParam + "&language=es-MX&sort_by=popularity.desc&page=" + tmdbPage;
+                                                + extraGenreParam + "&language=es-MX&sort_by=popularity.desc&page="
+                                                + tmdbPage;
                                     }
 
                                     if (tmdbUrl != null) {
@@ -5700,7 +5710,8 @@ public class MainActivity extends Activity {
                 GradientDrawable bgd = new GradientDrawable();
                 bgd.setColor(sel ? Color.rgb(245, 197, 66) : (f ? Color.rgb(55, 68, 96) : Color.rgb(32, 40, 58)));
                 bgd.setCornerRadius(dp(14));
-                if (f) bgd.setStroke(dp(2), Color.WHITE);
+                if (f)
+                    bgd.setStroke(dp(2), Color.WHITE);
                 gb.setBackground(bgd);
                 gb.setTextColor(sel ? Color.BLACK : Color.WHITE);
             });
@@ -5710,9 +5721,11 @@ public class MainActivity extends Activity {
                     String ok = ob.getTag() instanceof String ? (String) ob.getTag() : "";
                     boolean sel = ok.equals(activeGenreKey[0]);
                     GradientDrawable obg = new GradientDrawable();
-                    obg.setColor(sel ? Color.rgb(245, 197, 66) : (ob.hasFocus() ? Color.rgb(55, 68, 96) : Color.rgb(32, 40, 58)));
+                    obg.setColor(sel ? Color.rgb(245, 197, 66)
+                            : (ob.hasFocus() ? Color.rgb(55, 68, 96) : Color.rgb(32, 40, 58)));
                     obg.setCornerRadius(dp(14));
-                    if (ob.hasFocus()) obg.setStroke(dp(2), Color.WHITE);
+                    if (ob.hasFocus())
+                        obg.setStroke(dp(2), Color.WHITE);
                     ob.setBackground(obg);
                     ob.setTextColor(sel ? Color.BLACK : Color.WHITE);
                 }
@@ -6191,31 +6204,41 @@ public class MainActivity extends Activity {
                                 + "?api_key=" + tmdbKey + "&language=es-MX&sort_by=popularity.desc&"
                                 + (isSer26 ? "first_air_date.gte=2025-06-01" : "primary_release_date.gte=2025-06-01")
                                 + "&page=" + Math.max(1, pageNum);
-                        org.json.JSONObject tj = new org.json.JSONObject(HttpSupport.text(discUrl, "https://www.themoviedb.org/"));
+                        org.json.JSONObject tj = new org.json.JSONObject(
+                                HttpSupport.text(discUrl, "https://www.themoviedb.org/"));
                         org.json.JSONArray tarr = tj.optJSONArray("results");
                         if (tarr != null) {
                             for (int ti = 0; ti < tarr.length() && live.size() < 14; ti++) {
                                 org.json.JSONObject to = tarr.optJSONObject(ti);
-                                if (to == null) continue;
+                                if (to == null)
+                                    continue;
                                 String tTitle = to.optString("title", to.optString("name", ""));
-                                if (tTitle.isEmpty()) continue;
+                                if (tTitle.isEmpty())
+                                    continue;
                                 String pp = to.optString("poster_path", "");
                                 String pUrl = pp.startsWith("/") ? "https://image.tmdb.org/t/p/w342" + pp : "";
                                 String ds = to.optString("release_date", to.optString("first_air_date", ""));
                                 int tYr = 2026;
                                 if (ds.length() >= 4) {
-                                    try { tYr = Integer.parseInt(ds.substring(0, 4)); } catch (Exception ignored) {}
+                                    try {
+                                        tYr = Integer.parseInt(ds.substring(0, 4));
+                                    } catch (Exception ignored) {
+                                    }
                                 }
                                 boolean dup = false;
                                 for (PosterItem li : live) {
-                                    if (li.title != null && li.title.equalsIgnoreCase(tTitle)) { dup = true; break; }
+                                    if (li.title != null && li.title.equalsIgnoreCase(tTitle)) {
+                                        dup = true;
+                                        break;
+                                    }
                                 }
                                 if (!dup) {
                                     live.add(new PosterItem(tTitle, tYr, isSer26, pUrl, providerName, tTitle, null));
                                 }
                             }
                         }
-                    } catch (Exception ignored) {}
+                    } catch (Exception ignored) {
+                    }
                 }
                 if (is2026Rail && live.size() < 10) {
                     java.util.List<PosterItem> defaults = "series2026".equals(carouselId)
@@ -9386,7 +9409,8 @@ public class MainActivity extends Activity {
     }
 
     private void focusSidebarItem(LinearLayout side, int idx) {
-        if (side == null) return;
+        if (side == null)
+            return;
         android.view.ViewGroup container = side;
         if (side.getChildCount() == 1 && side.getChildAt(0) instanceof ScrollView) {
             android.view.View inner = ((ScrollView) side.getChildAt(0)).getChildAt(0);
@@ -9459,7 +9483,8 @@ public class MainActivity extends Activity {
             b.setStroke(focused ? 3 : 2, focused ? Color.WHITE : Color.rgb(65, 75, 102));
             topBrand.setBackground(b);
             if (focused) {
-                v.requestRectangleOnScreen(new android.graphics.Rect(0, -dp(16), v.getWidth(), v.getHeight() + dp(16)), false);
+                v.requestRectangleOnScreen(new android.graphics.Rect(0, -dp(16), v.getWidth(), v.getHeight() + dp(16)),
+                        false);
             }
         });
 
@@ -11247,7 +11272,8 @@ public class MainActivity extends Activity {
                 addPosterRow(body, "🌱  Cortometrajes y Cine Abierto 4K", defaultBlenderMovies(),
                         "Blender Open Movies", "movie", "", "blender");
 
-                LinearLayout rConc = addPosterRow(body, "🎸  Conciertos en Vivo y Especiales Musicales", defaultLiveConcerts(),
+                LinearLayout rConc = addPosterRow(body, "🎸  Conciertos en Vivo y Especiales Musicales",
+                        defaultLiveConcerts(),
                         "YouTube+", "movie", "concierto", "live_music");
                 populateLiveRow(rConc, "YouTube+", "movie", "concierto", 1, 0, false,
                         "🎸  Conciertos en Vivo y Especiales Musicales", "live_music");
@@ -12314,6 +12340,13 @@ public class MainActivity extends Activity {
         if (nextEpBannerBtn != null) {
             nextEpBannerBtn.setVisibility(android.view.View.GONE);
         }
+        if (skipIntroBtn != null) {
+            skipIntroBtn.setVisibility(android.view.View.GONE);
+        }
+        introStartMs = 3000;
+        introEndMs = 88000;
+        introSkippedForEpisode = false;
+        hasAniSkipTiming = false;
         final long request = ++providerPlayRequest;
         providerLoading = true;
         currentPlayingEntry = entry;
@@ -12396,7 +12429,8 @@ public class MainActivity extends Activity {
                     String[] fallbackProviders = isAnime
                             ? new String[] { "LatAnime", "TioAnime", "JKAnime", "AnimeAV1", "CineHax", "SoloLatino",
                                     "Seriesflix", "Cuevana" }
-                            : new String[] { "CineHax", "SoloLatino", "CineCalidad", "Seriesflix", "CineHDPlus", "Cuevana",
+                            : new String[] { "CineHax", "SoloLatino", "CineCalidad", "Seriesflix", "CineHDPlus",
+                                    "Cuevana",
                                     "Pelispedia", "Pelisplus", "Moflix", "GoodStream", "LatAnime", "TioAnime",
                                     "SeriesMetro", "FlixLatam", "HenaoJara" };
                     String cleanTitle = entry.title == null ? ""
@@ -13196,6 +13230,47 @@ public class MainActivity extends Activity {
                     Gravity.BOTTOM | Gravity.END);
             nbLp.setMargins(0, 0, dp(32), dp(90));
             overlay.addView(nextBtn, nbLp);
+
+            // 4. Botón flotante para Saltar Intro en Series y Anime (AniSkip + fallback +85s)
+            Button sIntroBtn = new Button(this);
+            skipIntroBtn = sIntroBtn;
+            sIntroBtn.setText("⏭  Saltar Intro");
+            sIntroBtn.setTextColor(Color.rgb(16, 20, 28));
+            sIntroBtn.setTextSize(14);
+            sIntroBtn.setTypeface(null, Typeface.BOLD);
+            sIntroBtn.setFocusable(true);
+            sIntroBtn.setVisibility(android.view.View.GONE);
+            sIntroBtn.setAlpha(0.0f);
+            GradientDrawable siBg = new GradientDrawable();
+            siBg.setColor(Color.rgb(245, 197, 66));
+            siBg.setCornerRadius(dp(12));
+            siBg.setStroke(dp(2), Color.WHITE);
+            sIntroBtn.setBackground(siBg);
+            sIntroBtn.setOnClickListener(v -> {
+                sIntroBtn.setVisibility(android.view.View.GONE);
+                introSkippedForEpisode = true;
+                if (externalPlayer != null) {
+                    long cur = externalPlayer.getCurrentPosition();
+                    long dur = externalPlayer.getDuration();
+                    long target = hasAniSkipTiming ? introEndMs
+                            : (dur > 0 ? Math.min(dur - 5000, cur + 85000) : cur + 85000);
+                    externalPlayer.seekTo(Math.max(0, target));
+                    showPlayerHud("⏭  Intro saltada");
+                    updateMediaState();
+                }
+            });
+            sIntroBtn.setOnFocusChangeListener((v, f) -> {
+                GradientDrawable g = new GradientDrawable();
+                g.setColor(f ? Color.WHITE : Color.rgb(245, 197, 66));
+                g.setCornerRadius(dp(12));
+                g.setStroke(dp(f ? 3 : 2), f ? Color.rgb(245, 197, 66) : Color.WHITE);
+                sIntroBtn.setBackground(g);
+                sIntroBtn.animate().scaleX(f ? 1.06f : 1f).scaleY(f ? 1.06f : 1f).setDuration(120).start();
+            });
+            android.widget.FrameLayout.LayoutParams siLp = new android.widget.FrameLayout.LayoutParams(-2, -2,
+                    Gravity.BOTTOM | Gravity.END);
+            siLp.setMargins(0, 0, dp(32), dp(148));
+            overlay.addView(sIntroBtn, siLp);
         } else {
             body.addView(status);
         }
@@ -13626,6 +13701,42 @@ public class MainActivity extends Activity {
         externalPlayer.prepare();
         externalPlayer.play();
 
+        if (!isLiveStream && currentPlayingEntry != null && !currentPlayingEntry.isMovie() && currentPlayingEpisode > 0) {
+            final String qTitle = currentPlayingEntry.title != null
+                    ? currentPlayingEntry.title.replaceAll("\\s*\\(.*?\\)\\s*", "").trim() : "";
+            final int qEp = currentPlayingEpisode;
+            if (!qTitle.isEmpty()) {
+                new Thread(() -> {
+                    try {
+                        String jikanUrl = "https://api.jikan.moe/v4/anime?q="
+                                + java.net.URLEncoder.encode(qTitle, "UTF-8") + "&limit=1";
+                        org.json.JSONObject jRes = new org.json.JSONObject(HttpSupport.text(jikanUrl, "https://jikan.moe/"));
+                        org.json.JSONArray data = jRes.optJSONArray("data");
+                        if (data != null && data.length() > 0) {
+                            int malId = data.getJSONObject(0).optInt("mal_id", 0);
+                            if (malId > 0) {
+                                String skipUrl = "https://api.aniskip.com/v2/skip-times/" + malId + "/" + qEp + "?types[]=op";
+                                org.json.JSONObject sRes = new org.json.JSONObject(HttpSupport.text(skipUrl, "https://aniskip.com/"));
+                                org.json.JSONArray resArr = sRes.optJSONArray("results");
+                                if (resArr != null && resArr.length() > 0) {
+                                    org.json.JSONObject interval = resArr.getJSONObject(0).optJSONObject("interval");
+                                    if (interval != null) {
+                                        double st = interval.optDouble("startTime", 3.0);
+                                        double en = interval.optDouble("endTime", 88.0);
+                                        if (en > st) {
+                                            introStartMs = (long) (st * 1000.0);
+                                            introEndMs = (long) (en * 1000.0);
+                                            hasAniSkipTiming = true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }, "aniskip-lookup").start();
+            }
+        }
+
         String rpBase = currentPlayingEntry != null && currentPlayingEntry.title != null
                 ? currentPlayingEntry.title
                 : (title != null ? title.replaceAll("\\s*·\\s*T\\d+\\s*E\\d+.*$", "").trim() : "");
@@ -13687,6 +13798,13 @@ public class MainActivity extends Activity {
         if (nextEpBannerBtn != null) {
             nextEpBannerBtn.setVisibility(android.view.View.GONE);
         }
+        if (skipIntroBtn != null) {
+            skipIntroBtn.setVisibility(android.view.View.GONE);
+        }
+        introStartMs = 3000;
+        introEndMs = 88000;
+        introSkippedForEpisode = false;
+        hasAniSkipTiming = false;
         if (externalPlayer != null) {
             try {
                 externalPlayer.stop();
@@ -14108,6 +14226,9 @@ public class MainActivity extends Activity {
                     } else if (event.getRepeatCount() == 0 && key == KeyEvent.KEYCODE_DPAD_UP) {
                         if (nextEpBannerBtn != null && nextEpBannerBtn.getVisibility() == android.view.View.VISIBLE) {
                             nextEpBannerBtn.requestFocus();
+                            return true;
+                        } else if (skipIntroBtn != null && skipIntroBtn.getVisibility() == android.view.View.VISIBLE) {
+                            skipIntroBtn.requestFocus();
                             return true;
                         }
                         return true;

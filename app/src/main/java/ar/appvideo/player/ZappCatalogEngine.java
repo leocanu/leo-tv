@@ -159,6 +159,18 @@ public final class ZappCatalogEngine {
                 android.graphics.Color.rgb(30, 95, 185)));
         list.add(new ExploreTile("Kids", "genre", "kids", "all", palette[c++ % palette.length]));
         list.add(new ExploreTile("Anime", "special", "anime", "all", palette[c++ % palette.length]));
+        list.add(new ExploreTile("🦸 Universo Marvel (MCU)", "collection", "marvel", "movie",
+                android.graphics.Color.rgb(185, 28, 28)));
+        list.add(new ExploreTile("⚔️ Saga Star Wars", "collection", "starwars", "movie",
+                android.graphics.Color.rgb(30, 41, 59)));
+        list.add(new ExploreTile("🦇 Universo DC", "collection", "dc", "movie",
+                android.graphics.Color.rgb(15, 23, 42)));
+        list.add(new ExploreTile("🐉 Dragon Ball en Orden", "collection", "dragonball", "all",
+                android.graphics.Color.rgb(217, 119, 6)));
+        list.add(new ExploreTile("🔥 Top Tendencias Streaming", "collection", "trending", "all",
+                android.graphics.Color.rgb(124, 58, 237)));
+        list.add(new ExploreTile("🍅 Aclamadas por la Crítica", "collection", "acclaimed", "movie",
+                android.graphics.Color.rgb(22, 163, 74)));
         list.add(new ExploreTile("🔞 Zona Adultos (+18)", "special", "adults", "all",
                 android.graphics.Color.rgb(190, 25, 25)));
 
@@ -259,6 +271,9 @@ public final class ZappCatalogEngine {
                 return out;
             }
         }
+        if ("collection".equals(tile.taxonomyType)) {
+            return fetchKinoCollection(tile.slug, page);
+        }
         StringBuilder route = new StringBuilder("/taxonomies/")
                 .append(tile.taxonomyType).append("/").append(tile.slug)
                 .append("?page=").append(page);
@@ -348,6 +363,76 @@ public final class ZappCatalogEngine {
                 .replaceAll("[^a-z0-9\\s]", " ")
                 .replaceAll("\\s+", " ")
                 .trim();
+    }
+
+    private static List<CatalogData.Entry> fetchKinoCollection(String slug, int page) {
+        List<CatalogData.Entry> out = new ArrayList<>();
+        try {
+            String apiKey = RatingEngine.getTmdbKey();
+            String url;
+            String defaultKind = "movie";
+            if ("marvel".equals(slug)) {
+                url = "https://api.themoviedb.org/3/discover/movie?api_key=" + apiKey
+                        + "&with_companies=420&language=es-MX&sort_by=release_date.asc&page=" + page;
+            } else if ("dc".equals(slug)) {
+                url = "https://api.themoviedb.org/3/discover/movie?api_key=" + apiKey
+                        + "&with_companies=9993|128064&language=es-MX&sort_by=release_date.asc&page=" + page;
+            } else if ("starwars".equals(slug)) {
+                url = "https://api.themoviedb.org/3/search/movie?api_key=" + apiKey
+                        + "&query=Star+Wars&language=es-MX&page=" + page;
+            } else if ("dragonball".equals(slug)) {
+                url = "https://api.themoviedb.org/3/search/multi?api_key=" + apiKey
+                        + "&query=Dragon+Ball&language=es-MX&page=" + page;
+                defaultKind = "all";
+            } else if ("trending".equals(slug)) {
+                url = "https://api.themoviedb.org/3/trending/all/week?api_key=" + apiKey
+                        + "&language=es-MX&page=" + page;
+                defaultKind = "all";
+            } else {
+                url = "https://api.themoviedb.org/3/discover/movie?api_key=" + apiKey
+                        + "&vote_average.gte=7.8&vote_count.gte=1500&language=es-MX&sort_by=vote_average.desc&page=" + page;
+            }
+            JSONObject resp = new JSONObject(HttpSupport.text(url, "https://www.themoviedb.org/"));
+            JSONArray arr = resp.optJSONArray("results");
+            if (arr == null) return out;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject r = arr.optJSONObject(i);
+                if (r == null) continue;
+                String mediaType = r.optString("media_type", "");
+                if ("person".equals(mediaType)) continue;
+                boolean isTv = "tv".equals(mediaType) || (!"movie".equals(mediaType) && r.has("name") && !r.has("title"));
+                String title = isTv ? r.optString("name", "") : r.optString("title", "");
+                String origTitle = isTv ? r.optString("original_name", "") : r.optString("original_title", "");
+                if (title.isEmpty()) title = origTitle;
+                if (title.isEmpty()) continue;
+                String dateStr = isTv ? r.optString("first_air_date", "") : r.optString("release_date", "");
+                int year = 0;
+                if (dateStr.length() >= 4) {
+                    try { year = Integer.parseInt(dateStr.substring(0, 4)); } catch (Exception ignored) {}
+                }
+                String pp = r.optString("poster_path", "");
+                String bp = r.optString("backdrop_path", "");
+                String poster = (!pp.isEmpty() && !"null".equals(pp)) ? ("https://image.tmdb.org/t/p/w342" + pp) : "";
+                String backdrop = (!bp.isEmpty() && !"null".equals(bp)) ? ("https://image.tmdb.org/t/p/w780" + bp) : poster;
+                long tmdbId = r.optLong("id", 0);
+                JSONObject item = new JSONObject();
+                item.put("tmdb_id", tmdbId);
+                item.put("catalog_item_id", tmdbId);
+                item.put("title", title);
+                item.put("original_title", origTitle);
+                item.put("kind", isTv ? "serie" : ("all".equals(defaultKind) ? "movie" : defaultKind));
+                item.put("year", year);
+                item.put("vote_average", r.optDouble("vote_average", 0.0));
+                item.put("poster", poster);
+                item.put("backdrop", backdrop);
+                item.put("overview", r.optString("overview", "").trim());
+                out.add(new CatalogData.Entry(item, "Catálogo Global TV"));
+            }
+            if ("starwars".equals(slug) || "dragonball".equals(slug)) {
+                Collections.sort(out, (a, b) -> Integer.compare(a.year == 0 ? 9999 : a.year, b.year == 0 ? 9999 : b.year));
+            }
+        } catch (Exception ignored) {}
+        return out;
     }
 
     public static List<CatalogData.Entry> searchTmdbById(String rawId) {
