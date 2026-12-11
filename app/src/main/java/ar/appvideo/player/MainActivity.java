@@ -11353,10 +11353,12 @@ public class MainActivity extends Activity {
                     return;
                 }
             }
-            if (focusTarget != null && focusTarget.getChildCount() > 0) {
-                focusTarget.getChildAt(0).requestFocus();
-            } else {
-                focusSidebarItem(side, 2);
+            if (splashOverlay == null) {
+                if (focusTarget != null && focusTarget.getChildCount() > 0) {
+                    focusTarget.getChildAt(0).requestFocus();
+                } else {
+                    focusSidebarItem(side, 2);
+                }
             }
         });
     }
@@ -13970,16 +13972,25 @@ public class MainActivity extends Activity {
         }, "splash-preload").start();
     }
 
+    private boolean splashHomeBuilt = false;
+
     private void showSplashScreen() {
         page = "splash";
+        splashHomeBuilt = false;
         splashShownAtMs = System.currentTimeMillis();
 
-        // Precargar portadas en segundo plano sin competir con el VideoView del splash
+        // Precargar portadas y construir Home en segundo plano durante el splash (sin trabar el VideoView)
         mainHandler.postDelayed(() -> {
             if (!isDestroyed()) {
                 preloadSplashPosters();
             }
-        }, 700);
+        }, 500);
+        mainHandler.postDelayed(() -> {
+            if (!isDestroyed() && splashOverlay != null && !splashHomeBuilt) {
+                splashHomeBuilt = true;
+                home();
+            }
+        }, 900);
 
         splashOverlay = new android.widget.FrameLayout(this);
         splashOverlay.setBackgroundColor(Color.BLACK);
@@ -14092,7 +14103,10 @@ public class MainActivity extends Activity {
                 }
                 splashVideoView = null;
             }
-            home();
+            if (!splashHomeBuilt) {
+                splashHomeBuilt = true;
+                home();
+            }
             toDismiss.animate().alpha(0f).setDuration(300).withEndAction(() -> {
                 try {
                     if (toDismiss.getParent() instanceof android.view.ViewGroup) {
@@ -14100,13 +14114,17 @@ public class MainActivity extends Activity {
                     }
                 } catch (Exception ignored) {
                 }
+                page = "home";
+                if (currentFirstRail != null && currentFirstRail.getChildCount() > 0) {
+                    currentFirstRail.getChildAt(0).requestFocus();
+                }
                 handleLaunchIntent(getIntent());
                 if (CatalogUpdater.shouldAutoUpdate(MainActivity.this)) {
                     mainHandler.postDelayed(() -> {
                         if (!isDestroyed()) {
                             CatalogUpdater.runUpdateAsync(MainActivity.this, null);
                         }
-                    }, 4000);
+                    }, 5000);
                 }
                 if (pendingUpdate != null) {
                     AppUpdater.showUpdateDialog(MainActivity.this, pendingUpdate);
