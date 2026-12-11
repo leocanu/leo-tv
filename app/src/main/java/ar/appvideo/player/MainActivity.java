@@ -209,22 +209,7 @@ public class MainActivity extends Activity {
         mainHandler.postDelayed(hidePlayerOsdRunnable, delayMs);
     }
 
-    private final Runnable periodicSaveRunnable = new Runnable() {
-        @Override
-        public void run() {
-            if (externalPlayer != null && "playing".equals(page) && externalPlayer.isPlaying()) {
-                final long pos = externalPlayer.getCurrentPosition();
-                final long dur = externalPlayer.getDuration();
-                if (pos > 0 && dur > 0 && currentPlayingTitle != null && !currentPlayingTitle.isEmpty()
-                        && !"live_tv".equals(playbackReturnPage)) {
-                    final String sTitle = currentPlayingTitle;
-                    final String sPoster = currentPlayingPoster;
-                    final String sOrigin = currentPlayingOrigin;
-                    final String sKind = currentPlayingKind;
-                    new Thread(() -> {
-                        PlaybackEngine.saveProgress(MainActivity.this, sTitle, sTitle,
-                                sPoster, pos, dur, sOrigin, sKind);
-                    }).start();
+    private final Runnable periodicSaveRunnable=new Runnable(){@Override public void run(){if(externalPlayer!=null&&"playing".equals(page)&&externalPlayer.isPlaying()){final long pos=externalPlayer.getCurrentPosition();final long dur=externalPlayer.getDuration();if(pos>0&&dur>0&&currentPlayingTitle!=null&&!currentPlayingTitle.isEmpty()&&!"live_tv".equals(playbackReturnPage)){final String sTitle=currentPlayingTitle;final String sPoster=currentPlayingPoster;final String sOrigin=currentPlayingOrigin;final String sKind=currentPlayingKind;new Thread(()->{PlaybackEngine.saveProgress(MainActivity.this,sTitle,sTitle,sPoster,pos,dur,sOrigin,sKind);}).start();
 
                     // Detectar si está por terminar el capítulo de una serie (faltan menos de 80s o
                     // > 92%)
