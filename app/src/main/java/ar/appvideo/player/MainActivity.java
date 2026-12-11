@@ -209,7 +209,22 @@ public class MainActivity extends Activity {
         mainHandler.postDelayed(hidePlayerOsdRunnable, delayMs);
     }
 
-    private final Runnable periodicSaveRunnable=new Runnable(){@Override public void run(){if(externalPlayer!=null&&"playing".equals(page)&&externalPlayer.isPlaying()){final long pos=externalPlayer.getCurrentPosition();final long dur=externalPlayer.getDuration();if(pos>0&&dur>0&&currentPlayingTitle!=null&&!currentPlayingTitle.isEmpty()&&!"live_tv".equals(playbackReturnPage)){final String sTitle=currentPlayingTitle;final String sPoster=currentPlayingPoster;final String sOrigin=currentPlayingOrigin;final String sKind=currentPlayingKind;new Thread(()->{PlaybackEngine.saveProgress(MainActivity.this,sTitle,sTitle,sPoster,pos,dur,sOrigin,sKind);}).start();
+    private final Runnable periodicSaveRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (externalPlayer != null && "playing".equals(page) && externalPlayer.isPlaying()) {
+                final long pos = externalPlayer.getCurrentPosition();
+                final long dur = externalPlayer.getDuration();
+                if (pos > 0 && dur > 0 && currentPlayingTitle != null && !currentPlayingTitle.isEmpty()
+                        && !"live_tv".equals(playbackReturnPage)) {
+                    final String sTitle = currentPlayingTitle;
+                    final String sPoster = currentPlayingPoster;
+                    final String sOrigin = currentPlayingOrigin;
+                    final String sKind = currentPlayingKind;
+                    new Thread(() -> {
+                        PlaybackEngine.saveProgress(MainActivity.this, sTitle, sTitle,
+                                sPoster, pos, dur, sOrigin, sKind);
+                    }).start();
 
                     // Detectar si está por terminar el capítulo de una serie (faltan menos de 80s o
                     // > 92%)
@@ -217,21 +232,14 @@ public class MainActivity extends Activity {
                         if (skipIntroBtn != null && !introSkippedForEpisode) {
                             final boolean showIntro = hasAniSkipTiming
                                     ? (pos >= introStartMs && pos < introEndMs)
-                                    : (pos >= 3000 && pos <= 95000);
+                                    : (pos >= 3000 && pos <= 180000);
                             runOnUiThread(() -> {
                                 if (skipIntroBtn != null) {
                                     if (showIntro && skipIntroBtn.getVisibility() != android.view.View.VISIBLE) {
                                         skipIntroBtn.setVisibility(android.view.View.VISIBLE);
                                         skipIntroBtn.animate().alpha(1.0f).setDuration(250).start();
-                                        if (playerOsdBar == null || !playerOsdBar.hasFocus()) {
-                                            skipIntroBtn.requestFocus();
-                                        }
                                     } else if (!showIntro && skipIntroBtn.getVisibility() == android.view.View.VISIBLE) {
-                                        boolean hadFocus = skipIntroBtn.hasFocus();
                                         skipIntroBtn.setVisibility(android.view.View.GONE);
-                                        if (hadFocus && playbackView != null) {
-                                            playbackView.requestFocus();
-                                        }
                                     }
                                 }
                             });
@@ -246,9 +254,6 @@ public class MainActivity extends Activity {
                                     nextEpBannerBtn.setText("⏭ Siguiente Capítulo (Cap. " + nextEp + ")");
                                     nextEpBannerBtn.setVisibility(android.view.View.VISIBLE);
                                     nextEpBannerBtn.animate().alpha(1.0f).setDuration(250).start();
-                                    if (playerOsdBar == null || !playerOsdBar.hasFocus()) {
-                                        nextEpBannerBtn.requestFocus();
-                                    }
                                 }
                             });
                         }
@@ -10081,4 +10086,19 @@ public class MainActivity extends Activity {
                     return;
                 }
                 loading.setText(items.size() + " títulos encontrados en " + tile.label
+                        + " · Tocá una portada para abrir su ficha completa con actores y capítulos.");
+                renderEntriesGrid(contentBody, items);
+            });
+        }, "explore-tile").start();
+    }
+
+    private void executeLunifiedQuery(String query, LinearLayout contentBody) {
+        final int token = ++searchGeneration;
+        if (pendingSearchTask != null) {
+            pendingSearchTask.cancel(true);
+        }
+        contentBody.removeAllViews();
+
+        final java.util.function.Consumer<ZappCatalogEngine.GlobalSearchResult> renderResult = result -> {
+            if (!page.equals("search") || token != searchGeneration || isDestroyed())
 ... [truncated for diff preview]
