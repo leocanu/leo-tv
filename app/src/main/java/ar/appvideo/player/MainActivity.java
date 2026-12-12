@@ -4462,6 +4462,18 @@ public class MainActivity extends Activity {
         back.requestFocus();
     }
 
+    private void enableMouseHoverFocus(android.view.View view) {
+        if (view == null) return;
+        view.setOnHoverListener((v, event) -> {
+            int action = event.getAction();
+            if ((action == android.view.MotionEvent.ACTION_HOVER_ENTER
+                    || action == android.view.MotionEvent.ACTION_HOVER_MOVE)
+                    && v.isEnabled() && v.isFocusable() && !v.hasFocus()) {
+                v.requestFocus();
+            }
+            return false;
+        });
+    }
     private TextView addSideIcon(LinearLayout side, String symbol, boolean current, String tooltip, Runnable action) {
         TextView btn = new TextView(this);
         btn.setText(symbol);
@@ -4489,6 +4501,7 @@ public class MainActivity extends Activity {
         }
 
         btn.setOnClickListener(v -> action.run());
+        enableMouseHoverFocus(btn);
         btn.setOnKeyListener((v, keyCode, event) -> {
             if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
                 if (("live_tv".equals(page) || "live_tv".equals(playbackReturnPage)) && activeCatBtn != null) {
@@ -4700,6 +4713,10 @@ public class MainActivity extends Activity {
     }
 
     private android.view.View createPosterCard(PosterItem item) {
+        return createPosterCard(item, true);
+    }
+
+    private android.view.View createPosterCard(PosterItem item, boolean showRating) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(6, 6, 6, 8);
@@ -4747,28 +4764,34 @@ public class MainActivity extends Activity {
         attachStatusBadgesToPoster(posterWrap, item);
 
         final int y = item.year > 1900 ? item.year : extractYearFromTitle(item.title);
-        RatingEngine.RatingInfo rInfo = RatingEngine.getRating(item.title, item.year, item.isSeries, this);
-        final int initYear = y > 1900 ? y : rInfo.year;
-        final String initYStr = initYear > 1900 ? "  ·  " + initYear : "";
         final TextView meta;
-        if (rInfo.hasScore()) {
-            meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s%s", rInfo.score, rInfo.source, initYStr), 12,
-                    Color.rgb(245, 197, 66));
-        } else {
-            meta = text(initYear > 1900 ? "Sin calificación" + initYStr : "Sin calificación", 12,
-                    Color.rgb(170, 180, 195));
-            RatingEngine.resolveRatingAsync(item.title, item.year, item.isSeries, item.rawEntry, this, r -> {
-                if (r != null) {
-                    int ry = initYear > 1900 ? initYear : r.year;
-                    String yPart = ry > 1900 ? "  ·  " + ry : "";
-                    if (r.hasScore()) {
-                        meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s", r.score, r.source, yPart));
-                        meta.setTextColor(Color.rgb(245, 197, 66));
-                    } else if (ry > 1900) {
-                        meta.setText("Sin calificación" + yPart);
+        if (showRating) {
+            RatingEngine.RatingInfo rInfo = RatingEngine.getRating(item.title, item.year, item.isSeries, this);
+            final int initYear = y > 1900 ? y : rInfo.year;
+            final String initYStr = initYear > 1900 ? "  ·  " + initYear : "";
+            if (rInfo.hasScore()) {
+                meta = text(String.format(java.util.Locale.US, "⭐ %.1f %s%s", rInfo.score, rInfo.source, initYStr), 12,
+                        Color.rgb(245, 197, 66));
+            } else {
+                meta = text(initYear > 1900 ? "Sin calificación" + initYStr : "Sin calificación", 12,
+                        Color.rgb(170, 180, 195));
+                RatingEngine.resolveRatingAsync(item.title, item.year, item.isSeries, item.rawEntry, this, r -> {
+                    if (r != null) {
+                        int ry = initYear > 1900 ? initYear : r.year;
+                        String yPart = ry > 1900 ? "  ·  " + ry : "";
+                        if (r.hasScore()) {
+                            meta.setText(String.format(java.util.Locale.US, "⭐ %.1f %s%s", r.score, r.source, yPart));
+                            meta.setTextColor(Color.rgb(245, 197, 66));
+                        } else if (ry > 1900) {
+                            meta.setText("Sin calificación" + yPart);
+                        }
                     }
-                }
-            });
+                });
+            }
+
+        } else {
+            meta = text(y > 1900 ? String.valueOf(y) : "", 12, Color.rgb(170, 180, 195));
+            if (y <= 1900) meta.setVisibility(android.view.View.GONE);
         }
         meta.setTypeface(null, Typeface.BOLD);
         meta.setPadding(4, 8, 4, 2);
@@ -4797,6 +4820,7 @@ public class MainActivity extends Activity {
         });
 
         card.setOnClickListener(v -> onPosterClicked(item, v));
+        enableMouseHoverFocus(card);
         attachRailNavigation(card);
         return card;
     }
@@ -5191,6 +5215,7 @@ public class MainActivity extends Activity {
         });
 
         card.setOnClickListener(v -> openCategoryFullGrid(categoryTitle, providerName, kind, query, carouselId));
+        enableMouseHoverFocus(card);
         attachRailNavigation(card);
         return card;
     }
@@ -5852,6 +5877,7 @@ public class MainActivity extends Activity {
         });
 
         card.setOnClickListener(v -> onPosterClicked(item, v));
+        enableMouseHoverFocus(card);
         card.setOnKeyListener((v, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN)
                 return false;
@@ -5911,7 +5937,7 @@ public class MainActivity extends Activity {
             scroller.setTag("hscroll_" + carouselId);
         }
         for (PosterItem it : initialItems) {
-            rail.addView(createPosterCard(it));
+            rail.addView(createPosterCard(it, !"continue_watching".equals(carouselId)));
         }
         if (providerName != null && !providerName.isEmpty() && !"SK Tech".equals(providerName)) {
             rail.addView(createSeeAllCard(heading, providerName, kind, query, carouselId));
@@ -6065,7 +6091,7 @@ public class MainActivity extends Activity {
         }
         rail.removeAllViews();
         for (PosterItem item : live) {
-            rail.addView(createPosterCard(item));
+            rail.addView(createPosterCard(item, !"continue_watching".equals(carouselId)));
         }
         if (providerName != null && !providerName.isEmpty() && !"SK Tech".equals(providerName)) {
             rail.addView(createSeeAllCard(categoryTitle, providerName, kind, query, carouselId));
@@ -11088,23 +11114,20 @@ public class MainActivity extends Activity {
                         visibleOrder.add(cId);
                 }
                 final LinearLayout[] firstRailHolder = new LinearLayout[] { firstRail };
-                int immediateLimit = Math.min(3, visibleOrder.size());
+                int immediateLimit = Math.min(1, visibleOrder.size());
                 for (int idx = 0; idx < immediateLimit; idx++) {
                     appendHomeCarousel(body, visibleOrder.get(idx), prov, firstRailHolder);
                 }
                 firstRail = firstRailHolder[0];
                 if (visibleOrder.size() > immediateLimit) {
                     final int myHomeGen = homeGeneration;
-                    for (int start = immediateLimit, batch = 1; start < visibleOrder.size(); start += 3, batch++) {
-                        final int bStart = start;
-                        final int bEnd = Math.min(start + 3, visibleOrder.size());
+                    for (int start = immediateLimit, batch = 1; start < visibleOrder.size(); start++, batch++) {
+                        final int carouselIndex = start;
                         mainHandler.postDelayed(() -> {
                             if (myHomeGen != homeGeneration || !"home".equals(page) || isDestroyed())
                                 return;
-                            for (int k = bStart; k < bEnd; k++) {
-                                appendHomeCarousel(body, visibleOrder.get(k), prov, firstRailHolder);
-                            }
-                        }, batch * 75L);
+                            appendHomeCarousel(body, visibleOrder.get(carouselIndex), prov, firstRailHolder);
+                        }, batch * 200L);
                     }
                 }
             } else if ("movies".equals(activeTab)) {
